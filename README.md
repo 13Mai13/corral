@@ -72,6 +72,7 @@ to the same window.
 | --- | --- | --- |
 | sidebar | `j` / `k`, arrows, mouse | move |
 | sidebar | `Enter`, click | open the session on the stage |
+| sidebar | `z` | open it full screen (sidebar hidden) |
 | sidebar | `r` | rename |
 | sidebar | `n` | new session |
 | sidebar | `x` | kill (asks first) |
@@ -79,8 +80,10 @@ to the same window.
 | anywhere in `cc` | `Alt+1` … `Alt+9` | open session N |
 | anywhere in `cc` | ``Alt+` `` | back to the previous session |
 | anywhere in `cc` | `Alt+w` | next session waiting for you |
+| anywhere in `cc` | `Alt+z` | full screen on/off for the session on stage |
 
-The `Alt` keys only apply inside the `cc` session. In any other tmux session
+In full screen, `Alt+1`…`9`, ``Alt+` `` and `Alt+w` keep you full screen; `Alt+0`
+brings the sidebar back. The `Alt` keys only apply inside the `cc` session. In any other tmux session
 they behave as before. In Ghostty, add `macos-option-as-alt = left` to your
 config. Left Option then works as `Alt`, and right Option still types `€`, `@`
 and the rest.

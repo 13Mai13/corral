@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("goto")
     g.add_argument("n", type=int)
-    for name in ("back", "next-waiting", "sidebar", "refill", "adopt", "new-popup",
+    for name in ("back", "next-waiting", "sidebar", "zoom", "refill", "adopt", "new-popup",
                  "placeholder", "status"):
         sub.add_parser(name)
     args = ap.parse_args(argv)
@@ -77,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
         core.next_waiting(w)
     elif args.cmd == "sidebar":
         core.focus_sidebar(w)
+    elif args.cmd == "zoom":
+        core.zoom(w)
     elif args.cmd == "adopt":
         n = core.adopt(w)
         if n:

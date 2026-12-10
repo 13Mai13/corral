@@ -37,6 +37,7 @@ configure() {
   done
   tmux bind -n 'M-`' if -F "$only" "run-shell -b '$CTLX back'" 'send-keys M-`'
   tmux bind -n M-w if -F "$only" "run-shell -b '$CTLX next-waiting'" "send-keys M-w"
+  tmux bind -n M-z if -F "$only" "run-shell -b '$CTLX zoom'" "send-keys M-z"
 }
 
 if ! tmux has-session -t "=$S" 2>/dev/null; then

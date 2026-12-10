@@ -70,6 +70,7 @@ def goto(world: World, pane_id: str, focus: bool = True) -> None:
     sb, st = world.sidebar, world.stage
     if not sb:
         return
+    zoomed = is_zoomed(sb.window)
     if st and st.id == pane_id:
         pass
     elif st is None:
@@ -83,6 +84,8 @@ def goto(world: World, pane_id: str, focus: bool = True) -> None:
     tmux.run("select-window", "-t", sb.window)
     if focus:
         tmux.run("select-pane", "-t", pane_id)
+    if zoomed and not is_zoomed(sb.window):  # swapping unzooms; full screen stays full screen
+        tmux.run("resize-pane", "-Z", "-t", pane_id)
     s = world.by_pane(pane_id)
     set_stage_title(s.display_name if s else "")
 
@@ -113,10 +116,29 @@ def next_waiting(world: World) -> None:
             return
 
 
+def is_zoomed(window: str) -> bool:
+    return tmux.run("display-message", "-p", "-t", window, "#{window_zoomed_flag}").strip() == "1"
+
+
+def zoom(world: World, on: bool | None = None) -> None:
+    """Full screen for the stage (the sidebar hides), or back. `on=None` toggles."""
+    sb, st = world.sidebar, world.stage
+    if not sb or not st:
+        return
+    now = is_zoomed(sb.window)
+    want = (not now) if on is None else on
+    tmux.run("select-window", "-t", sb.window)
+    tmux.run("select-pane", "-t", st.id)
+    if want != now:
+        tmux.run("resize-pane", "-Z", "-t", st.id)
+
+
 def focus_sidebar(world: World) -> None:
     sb = world.sidebar
     if sb:
         tmux.run("select-window", "-t", sb.window)
+        if is_zoomed(sb.window):
+            tmux.run("resize-pane", "-Z", "-t", sb.window)
         tmux.run("select-pane", "-t", sb.id)
 
 

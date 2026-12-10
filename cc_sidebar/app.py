@@ -176,6 +176,7 @@ class Sidebar(App):
         Binding("j,down", "move(1)", show=False),
         Binding("k,up", "move(-1)", show=False),
         Binding("enter", "open", show=False),
+        Binding("z", "open_full", show=False),
         Binding("r", "rename", show=False),
         Binding("n", "new", show=False),
         Binding("x", "kill", show=False),
@@ -192,7 +193,7 @@ class Sidebar(App):
         yield Rows()
         yield Static(Text.assemble(("🟢 working ", "grey70"), ("🟡 needs you ", "grey70"),
                                    ("⚪ idle", "grey70")), id="legend")
-        yield Static("⏎ open  r rename  n new  x kill", id="hint")
+        yield Static("⏎ open z full r rename n new x kill", id="hint")
 
     def on_mount(self) -> None:
         w = core.snapshot()
@@ -281,6 +282,12 @@ class Sidebar(App):
         if s and self.world:
             core.goto(self.world, s.pane_id)
             self.tick()
+
+    def action_open_full(self) -> None:
+        s = self.query_one(Rows).current
+        if s and self.world:
+            core.goto(self.world, s.pane_id)
+            core.zoom(core.snapshot(), on=True)
 
     def action_rename(self) -> None:
         s = self.query_one(Rows).current
