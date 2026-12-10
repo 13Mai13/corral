@@ -55,3 +55,23 @@ def test_placeholder_counts_as_empty():
 def test_history_prompt_lines_are_not_the_box():
     screen = "\n".join(["❯ old prompt in history", "output", "no box here"])
     assert not input_is_empty(screen)
+
+
+def test_background_shell_is_idle_not_working():
+    assert derive_state("shell", 100, None, 200) == IDLE
+
+
+def _s(**kw):
+    from cc_sidebar.sessions import Session
+    base = dict(pid=1, session_id="x", cwd="/u/proj", name="", name_source="",
+                status="idle", started_at=0, status_updated_at=0)
+    base.update(kw)
+    return Session(**base)
+
+
+def test_display_name_prefers_given_names_then_title():
+    assert _s(name="proj-c2", name_source="derived", title="Shadow checker").display_name == "Shadow checker"
+    assert _s(name="Luna", name_source="user", title="Other").display_name == "Luna"
+    assert _s(name="Auto pick", name_source="auto", title="Other").display_name == "Auto pick"
+    assert _s(name="proj-c2", name_source="derived").display_name == "proj-c2"
+    assert _s(name="Luna", name_source="user", pending_name="Luna 2").display_name == "Luna 2"

@@ -19,18 +19,31 @@ class Session:
     session_id: str
     cwd: str
     name: str
+    name_source: str
     status: str
     started_at: float          # seconds
     status_updated_at: float   # seconds
     pane: Pane | None = None
     state: str = IDLE
     pending_name: str | None = None
+    title: str = ""            # Claude's ai-title from the transcript
+    last_active: float = 0.0   # seconds; latest of the session file and the transcript
     cost_today: float = 0.0
     extra: dict = field(default_factory=dict)
 
     @property
     def display_name(self) -> str:
-        return self.pending_name or self.name or os.path.basename(self.cwd) or "claude"
+        """A name you gave (or Claude picked) beats the transcript's title, which beats
+        the dir-derived fallback like `jane-doe-c2`."""
+        if self.pending_name:
+            return self.pending_name
+        if self.name and self.name_source != "derived":
+            return self.name
+        return self.title or self.name or os.path.basename(self.cwd) or "claude"
+
+    @property
+    def shell_running(self) -> bool:
+        return self.status == "shell"
 
     @property
     def pane_id(self) -> str:
@@ -66,6 +79,7 @@ def read_claude_sessions() -> list[Session]:
             session_id=d.get("sessionId", ""),
             cwd=d.get("cwd", ""),
             name=d.get("name") or "",
+            name_source=d.get("nameSource") or "",
             status=d.get("status", "idle"),
             started_at=(d.get("startedAt") or 0) / 1000,
             status_updated_at=(d.get("statusUpdatedAt") or d.get("updatedAt") or 0) / 1000,
@@ -110,9 +124,9 @@ def derive_state(status: str, status_updated_at: float, event: dict | None,
     ev_ts = float((event or {}).get("ts") or 0)
     if ev_name == "Notification" and _is_permission(event):
         # A denied prompt ends without a later hook; trust the session file if it moved on.
-        if not (status == "idle" and status_updated_at > ev_ts + 2):
+        if not (status in ("idle", "shell") and status_updated_at > ev_ts + 2):
             return PERMISSION
-    if status != "idle":
+    if status not in ("idle", "shell"):  # "shell": idle, a background shell still runs
         return WORKING
     finished_at = max(status_updated_at, ev_ts if ev_name == "Stop" else 0)
     if seen_at is None or seen_at < finished_at:
@@ -153,3 +167,80 @@ def input_is_empty(captured: str) -> bool:
         codes = m.group(1) if m else ""
         return bool(re.search(r"\x1b\[(?:[0-9;]*;)?(?:2|90|38;5;(?:24[0-9]|8))m", codes))
     return False
+
+
+# ---- transcript titles ------------------------------------------------------------
+
+_TITLE_CACHE: dict[str, tuple[float, str, str, float]] = {}  # sid -> (mtime, path, title, last ts)
+_TAIL = 512 * 1024
+
+
+def _transcript_path(session_id: str) -> str | None:
+    hit = _TITLE_CACHE.get(session_id)
+    if hit and os.path.exists(hit[1]):
+        return hit[1]
+    for f in paths.PROJECTS_DIR.glob(f"*/{session_id}.jsonl"):
+        return str(f)
+    return None
+
+
+def _scan_tail(path: str, size: int) -> tuple[str, float]:
+    """(newest ai-title, newest message timestamp). Both repeat often, so the tail of
+    the file usually has them; the whole file is read only when it does not."""
+    from datetime import datetime
+    title, last = "", 0.0
+    with open(path, "rb") as f:
+        for start in ([max(size - _TAIL, 0), 0] if size > _TAIL else [0]):
+            f.seek(start)
+            for raw in reversed(f.read().split(b"\n")):
+                is_title = b'"ai-title"' in raw or b'"custom-title"' in raw
+                if not (is_title and not title) and not (b'"timestamp"' in raw and not last):
+                    continue
+                try:
+                    row = json.loads(raw)
+                except ValueError:
+                    continue
+                if is_title and not title:
+                    t = row.get("aiTitle") or row.get("customTitle")
+                    title = " ".join(str(t).split()) if t else ""
+                ts = row.get("timestamp")
+                if not last and isinstance(ts, str) and row.get("type") in ("user", "assistant", "system"):
+                    try:
+                        last = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+                    except ValueError:
+                        pass
+                if title and last:
+                    return title, last
+    return title, last
+
+
+def attach_transcripts(sessions: list[Session]) -> None:
+    for s in sessions:
+        s.last_active = s.status_updated_at
+        path = _transcript_path(s.session_id)
+        if not path:
+            continue
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        hit = _TITLE_CACHE.get(s.session_id)
+        if hit and hit[0] == st.st_mtime:
+            _, _, title, last = hit
+        else:
+            title, last = _scan_tail(path, st.st_size)
+            _TITLE_CACHE[s.session_id] = (st.st_mtime, path, title, last)
+        s.title = title
+        # The file's mtime moves on resizes and mode changes; message timestamps don't.
+        s.last_active = max(s.last_active, last)
+
+
+def ago(ts: float, now: float) -> str:
+    d = max(now - ts, 0)
+    if d < 60:
+        return "now"
+    if d < 3600:
+        return f"{int(d // 60)}m ago"
+    if d < 86400:
+        return f"{int(d // 3600)}h ago"
+    return f"{int(d // 86400)}d ago"

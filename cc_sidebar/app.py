@@ -14,7 +14,7 @@ from textual.widgets import Input, Label, Static
 
 from . import core, paths, store
 from .cost import CostTracker
-from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session
+from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, ago
 
 ICONS = {WORKING: "🟢", PERMISSION: "🟡", WAITING: "🟡", IDLE: "⚪"}
 ROW_HEIGHT = 2
@@ -72,27 +72,33 @@ class Rows(Static):
         if not self.sessions:
             out.append("\n  No sessions yet.\n  Press n to start one.\n", style="grey62")
             return out
+        now = time.time()
         for i, s in enumerate(self.sessions):
             on_stage = s.pane_id == self.stage_id
             selected = i == self.cursor
-            row_style = "on grey23" if selected else ""
-            mark = "▌" if on_stage else " "
-            num = f"{i + 1:>2}"
-            name = s.display_name
-            name_style = "bold yellow" if s.needs_you else ("bold" if on_stage else "")
+            row_style = "on grey30" if selected else ("on #1d2b3a" if on_stage else "")
+            name_style = "bold yellow" if s.needs_you else ("bold cyan" if on_stage else "")
             l1 = Text(style=row_style)
-            l1.append(mark, style="cyan")
-            l1.append(num + " ", style="grey62")
+            l1.append("▶" if on_stage else " ", style="bold cyan")
+            l1.append(f"{i + 1:>2} ", style="grey62")
             l1.append(ICONS.get(s.state, "⚪") + " ")
-            l1.append(name[: max(w - 7, 3)], style=name_style)
+            l1.append(s.display_name[: max(w - 7, 3)], style=name_style)
             l1.pad_right(w - l1.cell_len)
             l1.truncate(w)
-            cost = self.costs.get(s.session_id, 0.0)
             l2 = Text(style=row_style)
             l2.append("      ")
             if s.state == PERMISSION:
                 l2.append("asks permission · ", style="yellow")
-            l2.append(f"${cost:,.2f} · {os.path.basename(s.cwd) or s.cwd}", style="grey58")
+            elif s.state == WORKING:
+                l2.append("working · ", style="green")
+            else:
+                l2.append(f"{ago(s.last_active, now)} · ", style="grey58")
+            cost = self.costs.get(s.session_id, 0.0)
+            if cost >= 0.005:
+                l2.append(f"${cost:,.2f} · ", style="grey70")
+            l2.append(os.path.basename(s.cwd) or s.cwd, style="grey50")
+            if s.shell_running:
+                l2.append(" · shell", style="grey50")
             l2.pad_right(w - l2.cell_len)
             l2.truncate(w)
             out.append_text(l1)
@@ -163,6 +169,7 @@ class Sidebar(App):
     Screen { background: $background; }
     #header { height: 3; padding: 0 1; }
     #rows { height: 1fr; }
+    #legend { height: 1; padding: 0 1; }
     #hint { height: 1; color: $text-muted; padding: 0 1; }
     """
     BINDINGS = [
@@ -183,6 +190,8 @@ class Sidebar(App):
     def compose(self) -> ComposeResult:
         yield Static(id="header")
         yield Rows()
+        yield Static(Text.assemble(("🟢 working ", "grey70"), ("🟡 needs you ", "grey70"),
+                                   ("⚪ idle", "grey70")), id="legend")
         yield Static("⏎ open  r rename  n new  x kill", id="hint")
 
     def on_mount(self) -> None:

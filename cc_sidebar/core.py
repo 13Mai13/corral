@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths, store, tmux
-from .sessions import (PERMISSION, SHELLS, Session, attach_panes,
+from .sessions import (PERMISSION, SHELLS, Session, attach_panes, attach_transcripts,
                        derive_state, input_is_empty, read_claude_sessions, read_event)
 from .tmux import Pane
 
@@ -56,6 +56,7 @@ def snapshot() -> World:
         s.pending_name = ui["renames"].get(s.pane.id)
         (inside if s.pane.session == CC else outside).append(s)
     inside.sort(key=lambda s: (s.started_at, s.pid))
+    attach_transcripts(inside)
     return World(panes=panes, sessions=inside, outside=outside, ui=ui)
 
 
@@ -220,7 +221,7 @@ def apply_renames(world: World) -> None:
         if s.name == name:
             done.append(pane_id)
             continue
-        if s.status != "idle" or s.state == PERMISSION:
+        if s.status not in ("idle", "shell") or s.state == PERMISSION:
             continue
         if not input_is_empty(tmux.capture(pane_id)):
             continue
