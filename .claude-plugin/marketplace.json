@@ -1,0 +1,11 @@
+{
+  "name": "agent-multiplexer",
+  "owner": { "name": "Maialen Berrondo" },
+  "plugins": [
+    {
+      "name": "agent-multiplexer",
+      "source": "./plugin",
+      "description": "Session state hooks for the agent-multiplexer sidebar"
+    }
+  ]
+}

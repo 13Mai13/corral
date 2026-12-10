@@ -1,0 +1,7 @@
+{
+  "name": "agent-multiplexer",
+  "version": "0.1.0",
+  "description": "Tells the agent-multiplexer sidebar when a Claude Code session is working, asking for permission or finished",
+  "author": { "name": "Maialen Berrondo" },
+  "homepage": "https://github.com/13Mai13/agent-multiplexer"
+}

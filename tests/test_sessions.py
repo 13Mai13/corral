@@ -1,0 +1,57 @@
+import math
+
+from cc_sidebar.sessions import (IDLE, PERMISSION, WAITING, WORKING, derive_state,
+                                 input_is_empty)
+
+BORDER = "\x1b[2m" + "─" * 40 + "\x1b[0m"
+
+
+def test_busy_is_working():
+    assert derive_state("busy", 100, None, math.inf) == WORKING
+
+
+def test_permission_prompt_wins_over_busy():
+    ev = {"event": "Notification", "type": "permission_prompt", "ts": 100}
+    assert derive_state("busy", 90, ev, math.inf) == PERMISSION
+
+
+def test_permission_cleared_when_session_moved_on():
+    ev = {"event": "Notification", "type": "permission_prompt", "ts": 100}
+    assert derive_state("idle", 110, ev, 0) == WAITING
+
+
+def test_tool_after_permission_is_working():
+    ev = {"event": "PostToolUse", "ts": 120}
+    assert derive_state("busy", 100, ev, math.inf) == WORKING
+
+
+def test_finished_unseen_is_waiting_then_idle_once_seen():
+    ev = {"event": "Stop", "ts": 200}
+    assert derive_state("idle", 199, ev, 150) == WAITING
+    assert derive_state("idle", 199, ev, 205) == IDLE
+
+
+def test_without_plugin_events_session_file_is_enough():
+    assert derive_state("idle", 200, None, 150) == WAITING
+    assert derive_state("idle", 200, None, 250) == IDLE
+
+
+def test_empty_prompt_box():
+    screen = "\n".join(["❯ /rename old", "  ⎿  Session renamed", BORDER,
+                        "\x1b[39m❯ \x1b[0m", BORDER, "  ⏵⏵ auto mode on"])
+    assert input_is_empty(screen)
+
+
+def test_typed_text_in_prompt_box():
+    screen = "\n".join([BORDER, "\x1b[39m❯ hello draft", BORDER])
+    assert not input_is_empty(screen)
+
+
+def test_placeholder_counts_as_empty():
+    screen = "\n".join([BORDER, '\x1b[39m❯ \x1b[2mTry "create a util"\x1b[0m', BORDER])
+    assert input_is_empty(screen)
+
+
+def test_history_prompt_lines_are_not_the_box():
+    screen = "\n".join(["❯ old prompt in history", "output", "no box here"])
+    assert not input_is_empty(screen)

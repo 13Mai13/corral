@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Attach to the `cc` tmux session (sidebar + stage), creating it if needed.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+CTL="$ROOT/.venv/bin/cc-ctl"
+SIDEBAR="$ROOT/.venv/bin/cc-sidebar"
+S="${CC_SIDEBAR_SESSION:-cc}"
+
+# Settings travel into tmux explicitly: the tmux server does not see this shell's env.
+ENV_ARGS=(); ENV_PREFIX=""
+while IFS='=' read -r k v; do
+  ENV_ARGS+=(-e "$k=$v"); ENV_PREFIX+="$k=$v "
+done < <(env | grep '^CC_SIDEBAR_' || true)
+CTLX="${ENV_PREFIX:+env $ENV_PREFIX}$CTL"
+
+if [[ ! -x "$SIDEBAR" ]]; then
+  (cd "$ROOT" && uv sync -q)
+fi
+
+configure() {
+  # Server-wide bits Claude Code wants.
+  tmux set -g focus-events on
+  tmux set -g extended-keys on
+  # Session look: no status bar (the sidebar replaces it), titles go to Ghostty.
+  tmux set -t "$S" status off
+  tmux set -t "$S" set-titles on
+  tmux set -t "$S" set-titles-string 'cc · #{?#{@cc_stage},#{@cc_stage},sessions}'
+  tmux set -t "$S" remain-on-exit off
+  tmux set-hook -t "$S" pane-exited "run-shell -b '$CTLX refill'"
+
+  # Keys, only inside the cc session; everywhere else they pass through.
+  local only="#{==:#{session_name},$S}"
+  tmux bind -n M-0 if -F "$only" "run-shell -b '$CTLX sidebar'" "send-keys M-0"
+  for n in 1 2 3 4 5 6 7 8 9; do
+    tmux bind -n "M-$n" if -F "$only" "run-shell -b '$CTLX goto $n'" "send-keys M-$n"
+  done
+  tmux bind -n 'M-`' if -F "$only" "run-shell -b '$CTLX back'" 'send-keys M-`'
+  tmux bind -n M-w if -F "$only" "run-shell -b '$CTLX next-waiting'" "send-keys M-w"
+}
+
+if ! tmux has-session -t "=$S" 2>/dev/null; then
+  cols=$(tput cols 2>/dev/null || echo 200); lines=$(tput lines 2>/dev/null || echo 50)
+  tmux new-session -d -s "$S" -n main -x "$cols" -y "$lines" -c "$HOME" ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "$SIDEBAR"
+  tmux set -w -t "$S:main" @cc_main 1
+  tmux set -p -t "$S:main.{top-left}" @cc_role sidebar
+  configure
+else
+  configure
+fi
+
+[[ "${1:-}" == "--no-attach" ]] && exit 0
+if [[ -n "${TMUX:-}" ]]; then
+  exec tmux switch-client -t "=$S"
+else
+  exec tmux attach -t "=$S"
+fi
