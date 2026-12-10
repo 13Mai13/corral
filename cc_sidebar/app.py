@@ -170,7 +170,7 @@ class Sidebar(App):
     #header { height: 3; padding: 0 1; }
     #rows { height: 1fr; }
     #legend { height: 1; padding: 0 1; }
-    #hint { height: 1; color: $text-muted; padding: 0 1; }
+    #hint { height: 2; color: $text-muted; padding: 0 1; }
     """
     BINDINGS = [
         Binding("j,down", "move(1)", show=False),
@@ -193,7 +193,7 @@ class Sidebar(App):
         yield Rows()
         yield Static(Text.assemble(("🟢 working ", "grey70"), ("🟡 needs you ", "grey70"),
                                    ("⚪ idle", "grey70")), id="legend")
-        yield Static("⏎ open z full r rename n new x kill", id="hint")
+        yield Static("⏎ open   z full screen  r rename\nn new    x kill   Alt+0 back here", id="hint")
 
     def on_mount(self) -> None:
         w = core.snapshot()
