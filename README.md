@@ -177,3 +177,7 @@ Layout: [`cc_sidebar/app.py`](cc_sidebar/app.py) is the sidebar,
 [`core.py`](cc_sidebar/core.py) the tmux moves, [`sessions.py`](cc_sidebar/sessions.py)
 discovery and status, [`recover.py`](cc_sidebar/recover.py) closed sessions and the last open set, [`keys.py`](cc_sidebar/keys.py) the sidebar keymap, [`cost.py`](cc_sidebar/cost.py) spend, [`ctl.py`](cc_sidebar/ctl.py)
 the CLI, [`launch.py`](cc_sidebar/launch.py) the `agent-mux` launcher (tmux session and keys), [`bin/cc-start`](bin/cc-start) a wrapper for git clones, and [`plugin/`](plugin) the Claude Code hooks.
+
+## License
+
+[MIT](LICENSE)

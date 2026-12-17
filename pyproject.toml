@@ -1,9 +1,30 @@
 [project]
 name = "agent-multiplexer"
 version = "0.1.0"
-description = "A tmux sidebar for Claude Code sessions in one Ghostty window"
+description = "A tmux sidebar for all your Claude Code sessions, with status and daily spend"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Maialen Berrondo" }]
 requires-python = ">=3.12"
+keywords = ["claude", "claude-code", "tmux", "tui", "textual", "sidebar", "ai-agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console :: Curses",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: Terminals",
+]
 dependencies = ["textual>=1.0"]
+
+[project.urls]
+Homepage = "https://github.com/13Mai13/agent-multiplexer"
+Issues = "https://github.com/13Mai13/agent-multiplexer/issues"
 
 [project.scripts]
 agent-mux = "cc_sidebar.launch:main"
