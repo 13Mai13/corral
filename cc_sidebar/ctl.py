@@ -8,13 +8,16 @@ import subprocess
 import sys
 import time
 
-from . import core, recover, store
+from . import core, folders, recover, store
 from .sessions import ago, read_claude_sessions
+
+OTHER = "📁 other folder… (type a path, Tab completes)"
 
 
 def _new_popup() -> int:
+    """Pick a folder (recent ones, or any path with Tab completion) and a name."""
     fzf = shutil.which("fzf")
-    dirs = core.recent_dirs()
+    directory, typed = "", ""
     if fzf:
         res = subprocess.run(
             [
@@ -23,25 +26,81 @@ def _new_popup() -> int:
                 "directory> ",
                 "--height",
                 "100%",
+                "--print-query",
                 "--header",
-                "New Claude session: pick a directory (Esc to cancel)",
+                "New Claude session: pick a folder, or type a path (~/…) and Enter. Esc cancels.",
             ],
-            input="\n".join(dirs),
-            capture_output=False,
+            input="\n".join([OTHER, *core.recent_dirs()]),
             stdout=subprocess.PIPE,
             text=True,
         )
-        directory = res.stdout.strip()
-    else:
-        directory = input("Directory: ").strip()
+        if res.returncode == 130:  # Esc / Ctrl-C
+            return 1
+        lines = res.stdout.split("\n")
+        query, picked = lines[0].strip(), (lines[1].strip() if len(lines) > 1 else "")
+        if picked and picked != OTHER:
+            directory = picked
+        elif picked == OTHER or folders.looks_like_path(query):
+            typed = query if folders.looks_like_path(query) else ""
+        else:
+            return 1
+    if not directory:
+        directory = _ask_folder(typed)
     if not directory:
         return 1
     try:
         name = input(f"\n{directory}\nName (Enter to let Claude pick): ").strip()
-    except EOFError:
-        name = ""
+    except (EOFError, KeyboardInterrupt):
+        return 1
     core.new_session(directory, name)
     return 0
+
+
+def _ask_folder(prefill: str = "") -> str:
+    """A path prompt with shell-like Tab completion. Returns an existing folder or ""."""
+    import readline
+
+    home = os.path.expanduser("~")
+    matches: list[str] = []
+
+    def completer(text: str, state: int) -> str | None:
+        nonlocal matches
+        if state == 0:
+            matches = folders.complete(readline.get_line_buffer(), home)
+        return matches[state] if state < len(matches) else None
+
+    readline.set_completer(completer)
+    readline.set_completer_delims("\n")  # the whole line is one path, spaces included
+    if "libedit" in (readline.__doc__ or ""):
+        readline.parse_and_bind("bind ^I rl_complete")
+    else:
+        readline.parse_and_bind("tab: complete")
+    if prefill:
+        readline.set_startup_hook(lambda: readline.insert_text(prefill))
+    print("\nFolder for the new session. Tab completes, ~ is home, Enter on empty cancels.")
+    try:
+        text = input("folder> ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return ""
+    finally:
+        readline.set_startup_hook(None)
+    if not text:
+        return ""
+    path = folders.expand(text, home)
+    if os.path.isdir(path):
+        return path
+    if os.path.exists(path):
+        print(f"Not a folder: {path}")
+        time.sleep(2)
+        return ""
+    try:
+        yes = input(f"{path} doesn't exist. Create it? [y/N] ").strip().lower() == "y"
+    except (EOFError, KeyboardInterrupt):
+        return ""
+    if not yes:
+        return ""
+    os.makedirs(path)
+    return path
 
 
 def _recover_popup() -> int:

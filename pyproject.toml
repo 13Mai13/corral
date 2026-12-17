@@ -27,6 +27,7 @@ Homepage = "https://github.com/13Mai13/agent-multiplexer"
 Issues = "https://github.com/13Mai13/agent-multiplexer/issues"
 
 [project.scripts]
+agent-mux = "cc_sidebar.launch:main"
 cc-sidebar = "cc_sidebar.app:main"
 cc-ctl = "cc_sidebar.ctl:main"
 

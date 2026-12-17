@@ -13,3 +13,9 @@ UI_FILE = STATE_DIR / "ui.json"
 TMUX_SESSION = os.environ.get("CC_SIDEBAR_SESSION", "cc")
 DAILY_CAP = float(os.environ.get("CC_SIDEBAR_CAP", "300"))
 SIDEBAR_WIDTH = int(os.environ.get("CC_SIDEBAR_WIDTH", "34"))
+# Folders whose subfolders the new-session picker also lists, e.g. "~/code:~/work".
+PROJECT_DIRS = [
+    os.path.expanduser(p)
+    for p in os.environ.get("CC_SIDEBAR_PROJECT_DIRS", "").split(os.pathsep)
+    if p.strip()
+]
