@@ -93,7 +93,10 @@ class Rows(Static):
         w = max(self.size.width, 10)
         out = Text()
         if not self.sessions:
-            out.append("\n  No sessions yet.\n  n  start one\n  u  recover a closed one\n", style="grey62")
+            out.append(
+                "\n  🐓 The corral is empty.\n  n  start a session\n  u  recover a closed one\n",
+                style="grey62",
+            )
             return out
         now = time.time()
         for i, s in enumerate(self.sessions):
