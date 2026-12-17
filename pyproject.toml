@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = ["textual>=1.0"]
 
 [project.scripts]
+agent-mux = "cc_sidebar.launch:main"
 cc-sidebar = "cc_sidebar.app:main"
 cc-ctl = "cc_sidebar.ctl:main"
 

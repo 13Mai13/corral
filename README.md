@@ -39,7 +39,7 @@ sidebar never moves.
   Waiting rows are highlighted, not moved.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
 - **Today's spend.** The header shows `$spent / $cap` with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
-- **New sessions.** `n` opens a picker of your recent Claude folders and `~/code/*`. To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.
+- **New sessions.** `n` opens a picker of your recent Claude folders (plus the subfolders of `CC_SIDEBAR_PROJECT_DIRS`). To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.
 - **Recover closed sessions.** `u` (or `Alt+u` from anywhere) lists sessions that aren't running, newest first, with name, folder and when you last used them. Pick one and it's resumed where it left off (`claude --resume`, in its own folder). Type to filter.
 - **Survives reboots.** `cc` remembers which sessions were open. If it starts empty (after a reboot, or after tmux was killed), it asks whether to reopen them. Say no and they stay at the top of the `u` list. A session that's already running somewhere is never started twice.
 - **Picks up forgotten sessions.** On start, Claude panes left running in *detached* tmux sessions are moved in. Panes where Claude has exited are left alone.
@@ -50,26 +50,40 @@ sidebar never moves.
 Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf`.
 
 ```sh
-git clone git@github.com:13Mai13/agent-multiplexer.git ~/code/agent-multiplexer
-cd ~/code/agent-multiplexer && uv sync
-
-# The launcher. Don't put a file named `cc` on your PATH: that's the C compiler.
-echo "alias cc='$HOME/code/agent-multiplexer/bin/cc-start'" >> ~/.zshrc
+uv tool install git+https://github.com/13Mai13/agent-multiplexer
 ```
+
+That puts `agent-mux` on your PATH. For a shorter name, add an alias such as
+`alias cc=agent-mux` (don't put a *file* named `cc` on your PATH: that's the C compiler).
 
 Install the Claude Code plugin. It's optional, but it's what makes "asking for
 permission" show up as 🟡:
 
 ```sh
-claude plugin marketplace add ~/code/agent-multiplexer
+claude plugin marketplace add 13Mai13/agent-multiplexer
 claude plugin install agent-multiplexer@agent-multiplexer
 ```
 
 The plugin only affects Claude sessions started after you install it.
 
+To update: `uv tool upgrade agent-multiplexer`, then run `agent-mux` again (it re-applies the keys).
+
+<details>
+<summary>From a git clone (for hacking on it)</summary>
+
+```sh
+git clone https://github.com/13Mai13/agent-multiplexer.git
+cd agent-multiplexer && uv sync
+alias cc="$PWD/bin/cc-start"        # runs .venv/bin/agent-mux, syncing first if needed
+claude plugin marketplace add "$PWD"
+claude plugin install agent-multiplexer@agent-multiplexer
+```
+
+</details>
+
 ## Use
 
-Open a terminal and type `cc`. Run it again from any terminal and it reattaches
+Open a terminal and run `agent-mux` (or your alias). Run it again from any terminal and it reattaches
 to the same window.
 
 The keys are laid out for a small split keyboard (a Corne or similar). Every action
@@ -134,7 +148,7 @@ scripts, evals or another laptop, the real spend is higher. Prices are in
 
 ## Settings
 
-Set these as environment variables before running `cc`:
+Set these as environment variables before running `agent-mux`:
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -143,6 +157,7 @@ Set these as environment variables before running `cc`:
 | `CC_SIDEBAR_SESSION` | `cc` | tmux session name |
 | `CC_SIDEBAR_STATE` | `~/.local/state/cc-sidebar` | where events and sidebar state live |
 | `CC_SIDEBAR_NO_ADOPT` | unset | set to skip pulling in detached tmux sessions |
+| `CC_SIDEBAR_PROJECT_DIRS` | unset | folders whose subfolders the new-session picker lists, `:`-separated (e.g. `~/code:~/work`) |
 
 ## Limits
 
@@ -161,4 +176,4 @@ uv run cc-ctl status    # what the sidebar sees, as text
 Layout: [`cc_sidebar/app.py`](cc_sidebar/app.py) is the sidebar,
 [`core.py`](cc_sidebar/core.py) the tmux moves, [`sessions.py`](cc_sidebar/sessions.py)
 discovery and status, [`recover.py`](cc_sidebar/recover.py) closed sessions and the last open set, [`keys.py`](cc_sidebar/keys.py) the sidebar keymap, [`cost.py`](cc_sidebar/cost.py) spend, [`ctl.py`](cc_sidebar/ctl.py)
-the CLI, [`bin/cc-start`](bin/cc-start) the launcher, and [`plugin/`](plugin) the Claude Code hooks.
+the CLI, [`launch.py`](cc_sidebar/launch.py) the `agent-mux` launcher (tmux session and keys), [`bin/cc-start`](bin/cc-start) a wrapper for git clones, and [`plugin/`](plugin) the Claude Code hooks.

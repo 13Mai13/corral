@@ -1,0 +1,29 @@
+from cc_sidebar import core, launch, paths
+
+
+def test_bindings_only_apply_inside_the_session_and_pass_through_elsewhere():
+    cmds = launch.key_bindings("cc", "/x/cc-ctl")
+    keys = [c[2] for c in cmds]
+    assert keys[:6] == ["M-Space", "M-Tab", "M-.", "M-,", "M-z", "M-u"]
+    assert keys[6:] == [f"M-{n}" for n in range(1, 10)]
+    for c in cmds:
+        assert c[3:6] == ["if", "-F", "#{==:#{session_name},cc}"]
+        assert c[7] == f"send-keys {c[2]}"
+
+
+def test_bindings_skip_alt_keys_claude_uses():
+    keys = {c[2] for c in launch.key_bindings("cc", "ctl")}
+    assert not keys & {"M-b", "M-f", "M-d", "M-Enter", "M-p", "M-t"}
+
+
+def test_toggle_passes_the_active_pane():
+    cmd = next(c for c in launch.key_bindings("cc", "/x/cc-ctl") if c[2] == "M-Space")
+    assert cmd[6] == "run-shell -b '/x/cc-ctl toggle #{pane_id}'"
+
+
+def test_recent_dirs_lists_project_dir_children(tmp_path, monkeypatch):
+    (tmp_path / "proj" / "a").mkdir(parents=True)
+    (tmp_path / "proj" / ".hidden").mkdir()
+    monkeypatch.setattr(paths, "HISTORY_FILE", tmp_path / "none.jsonl")
+    monkeypatch.setattr(paths, "PROJECT_DIRS", [str(tmp_path / "proj"), str(tmp_path / "missing")])
+    assert core.recent_dirs() == [str(tmp_path / "proj" / "a")]
