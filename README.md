@@ -48,7 +48,7 @@ sidebar never moves.
 Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf`.
 
 ```sh
-git clone git@github.com:13Mai13/agent-multiplexer.git ~/code/agent-multiplexer
+git clone https://github.com/13Mai13/agent-multiplexer.git ~/code/agent-multiplexer
 cd ~/code/agent-multiplexer && uv sync
 
 # The launcher. Don't put a file named `cc` on your PATH: that's the C compiler.
