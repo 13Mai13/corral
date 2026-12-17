@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# For a git clone: sync the venv if needed, then run the `agent-mux` launcher.
-# (Installed with `uv tool install`, just run `agent-mux`.)
-set -euo pipefail
-ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-if [[ ! -x "$ROOT/.venv/bin/agent-mux" ]]; then
-  (cd "$ROOT" && uv sync -q)
-fi
-exec "$ROOT/.venv/bin/agent-mux" "$@"

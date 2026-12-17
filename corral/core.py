@@ -1,4 +1,4 @@
-"""The tmux side: one `cc` session, a main window with the sidebar and a stage, and
+"""The tmux side: one `corral` session, a main window with the sidebar and a stage, and
 every Claude session parked in its own hidden window until it is swapped onto the stage.
 """
 
@@ -33,7 +33,7 @@ CC = paths.TMUX_SESSION
 @dataclass
 class World:
     panes: list[Pane]
-    sessions: list[Session]  # live Claude sessions inside `cc`, stable order
+    sessions: list[Session]  # live Claude sessions inside corral, stable order
     outside: list[Session]  # live Claude sessions in other tmux sessions
     ui: dict
 
@@ -235,8 +235,8 @@ def refill(world: World) -> None:
 
 
 def adopt(world: World) -> int:
-    """Pull Claude panes out of detached tmux sessions into `cc`, one hidden window each."""
-    if os.environ.get("CC_SIDEBAR_NO_ADOPT"):
+    """Pull Claude panes out of detached tmux sessions into corral, one hidden window each."""
+    if os.environ.get("CORRAL_NO_ADOPT"):
         return 0
     n = 0
     for s in world.outside:
@@ -247,7 +247,7 @@ def adopt(world: World) -> int:
 
 
 def cleanup(world: World, ever_claude: set[str]) -> None:
-    """Close panes in `cc` whose Claude exited and left a bare shell behind, and
+    """Close panes in corral whose Claude exited and left a bare shell behind, and
     extra placeholders."""
     live = {s.pane_id for s in world.sessions}
     for p in world.panes:
@@ -276,7 +276,7 @@ def new_session(directory: str, name: str = "", resume: str = "", show: bool = T
     shell = os.environ.get("SHELL", "/bin/zsh")
     args = ["new-window", "-d", "-t", f"{CC}:", "-c", directory, "-P", "-F", "#{pane_id}"]
     for k, v in os.environ.items():
-        if k.startswith("CC_SIDEBAR_"):
+        if k.startswith(paths.SETTING_PREFIXES):
             args += ["-e", f"{k}={v}"]
     # Claude's flags go in as real arguments ("$@"), so no shell has to split or quote them.
     flags = (["--resume", resume] if resume else []) + (["-n", name] if name else [])
@@ -291,7 +291,7 @@ def resume(session_id: str, directory: str, show: bool = True) -> str:
     """Continue a closed session where it left off (same id, same directory).
 
     A session that is already running is never started twice: two Claudes writing one
-    transcript would garble it. If it runs inside `cc` it is put on stage instead."""
+    transcript would garble it. If it runs inside corral it is put on stage instead."""
     if any(s.session_id == session_id for s in read_claude_sessions()):
         w = snapshot()
         s = next((s for s in w.sessions if s.session_id == session_id), None)
@@ -358,10 +358,10 @@ def apply_renames(world: World) -> None:
 
 
 def ctl_cmd(*args: str) -> list[str]:
-    exe = str(Path(sys.executable).with_name("cc-ctl"))
+    exe = str(Path(sys.executable).with_name("corral-ctl"))
     if not os.path.exists(exe):
-        exe = shutil.which("cc-ctl") or "cc-ctl"
-    env = [f"{k}={v}" for k, v in os.environ.items() if k.startswith("CC_SIDEBAR_")]
+        exe = shutil.which("corral-ctl") or "corral-ctl"
+    env = [f"{k}={v}" for k, v in os.environ.items() if k.startswith(paths.SETTING_PREFIXES)]
     return (["env", *env] if env else []) + [exe, *args]
 
 

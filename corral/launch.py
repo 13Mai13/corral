@@ -1,4 +1,4 @@
-"""agent-mux: attach to the `cc` tmux session (sidebar + stage), creating it if needed.
+"""corral: attach to the corral tmux session (sidebar + stage), creating it if needed.
 
 Run it again from any terminal and it reattaches to the same window.
 """
@@ -20,7 +20,7 @@ def _exe(name: str) -> str:
 
 def _settings() -> dict[str, str]:
     # The tmux server does not see this shell's env, so settings travel explicitly.
-    return {k: v for k, v in os.environ.items() if k.startswith("CC_SIDEBAR_")}
+    return {k: v for k, v in os.environ.items() if k.startswith(paths.SETTING_PREFIXES)}
 
 
 def _tmux(*args: str) -> subprocess.CompletedProcess:
@@ -32,7 +32,7 @@ def key_bindings(session: str, ctl: str) -> list[list[str]]:
 
     Laid out for a small split keyboard: one modifier (Alt) plus thumb or home-row keys.
     Skips the Alt keys Claude's prompt uses (Alt+b/f/d word moves, Alt+Enter newline, Alt+p/t).
-    `ctl` is a ready-to-run shell command for cc-ctl.
+    `ctl` is a ready-to-run shell command for corral-ctl.
     """
     only = f"#{{==:#{{session_name}},{session}}}"
 
@@ -69,7 +69,7 @@ def configure(session: str, ctl: str) -> None:
         # Session look: no status bar (the sidebar replaces it), titles go to the terminal.
         ["set", "-t", session, "status", "off"],
         ["set", "-t", session, "set-titles", "on"],
-        ["set", "-t", session, "set-titles-string", "cc · #{?#{@cc_stage},#{@cc_stage},sessions}"],
+        ["set", "-t", session, "set-titles-string", "corral · #{?#{@cc_stage},#{@cc_stage},sessions}"],
         ["set", "-t", session, "remain-on-exit", "off"],
         ["set-hook", "-t", session, "pane-exited", f"run-shell -b {shlex.quote(f'{ctl} refill')}"],
     ):
@@ -80,18 +80,27 @@ def configure(session: str, ctl: str) -> None:
         _tmux(*args)
 
 
+def _migrate_state() -> None:
+    """First run after the rename: carry the sidebar state (open set, order, …) over."""
+    old, new = paths.LEGACY_STATE_DIR / "ui.json", paths.UI_FILE
+    if old.exists() and not new.exists() and not paths.setting("STATE"):
+        new.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(old, new)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if any(a in ("-h", "--help") for a in argv):
-        print("usage: agent-mux [--no-attach]\n\nOpen (or reattach to) the Claude Code sidebar in tmux.")
+        print("usage: corral [--no-attach]\n\nOpen (or reattach to) the Claude Code sidebar in tmux.")
         return 0
     if not shutil.which("tmux"):
-        print("agent-mux needs tmux (3.2 or newer). Install it, e.g. `brew install tmux`.", file=sys.stderr)
+        print("corral needs tmux (3.2 or newer). Install it, e.g. `brew install tmux`.", file=sys.stderr)
         return 1
+    _migrate_state()
     session = paths.TMUX_SESSION
     settings = _settings()
     env_prefix = " ".join(shlex.quote(f"{k}={v}") for k, v in settings.items())
-    ctl = (f"env {env_prefix} " if env_prefix else "") + shlex.quote(_exe("cc-ctl"))
+    ctl = (f"env {env_prefix} " if env_prefix else "") + shlex.quote(_exe("corral-ctl"))
 
     if _tmux("has-session", "-t", f"={session}").returncode != 0:
         size = shutil.get_terminal_size((200, 50))
@@ -99,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         _tmux(
             "new-session", "-d", "-s", session, "-n", "main",
             "-x", str(size.columns), "-y", str(size.lines),
-            "-c", os.path.expanduser("~"), *env_args, _exe("cc-sidebar"),
+            "-c", os.path.expanduser("~"), *env_args, _exe("corral-sidebar"),
         )  # fmt: skip
         _tmux("set", "-w", "-t", f"{session}:main", "@cc_main", "1")
         _tmux("set", "-p", "-t", f"{session}:main.{{top-left}}", "@cc_role", "sidebar")

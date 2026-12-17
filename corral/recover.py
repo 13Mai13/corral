@@ -1,5 +1,5 @@
 """Bring closed Claude sessions back: the recently closed list, and the set that was
-open in `cc` last time (so a reboot doesn't cost you your sessions).
+open in corral last time (so a reboot doesn't cost you your sessions).
 
 Claude keeps every conversation in ~/.claude/projects/<dir>/<session-id>.jsonl, and
 `claude --resume <id>`, run in the session's directory, continues it with the same id.
@@ -77,7 +77,7 @@ def closed_sessions(live_ids: set[str], limit: int = 50) -> list[Closed]:
 
 
 def open_entries(sessions) -> list[dict]:
-    """What to remember about the sessions open in `cc` right now."""
+    """What to remember about the sessions open in corral right now."""
     return [{"id": s.session_id, "cwd": s.cwd, "name": s.display_name} for s in sessions if s.session_id]
 
 

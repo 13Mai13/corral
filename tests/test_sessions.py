@@ -1,6 +1,6 @@
 import math
 
-from cc_sidebar.sessions import IDLE, PERMISSION, WAITING, WORKING, derive_state, input_is_empty
+from corral.sessions import IDLE, PERMISSION, WAITING, WORKING, derive_state, input_is_empty
 
 BORDER = "\x1b[2m" + "─" * 40 + "\x1b[0m"
 
@@ -62,7 +62,7 @@ def test_background_shell_is_idle_not_working():
 
 
 def _s(**kw):
-    from cc_sidebar.sessions import Session
+    from corral.sessions import Session
 
     base = dict(
         pid=1,

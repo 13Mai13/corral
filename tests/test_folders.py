@@ -1,4 +1,4 @@
-from cc_sidebar import folders
+from corral import folders
 
 
 def test_complete_keeps_tilde_and_adds_slash(tmp_path):
@@ -11,9 +11,9 @@ def test_complete_keeps_tilde_and_adds_slash(tmp_path):
 
 
 def test_complete_goes_into_nested_and_absolute_paths(tmp_path):
-    (tmp_path / "code" / "agent-multiplexer").mkdir(parents=True)
-    assert folders.complete("~/code/ag", str(tmp_path)) == ["~/code/agent-multiplexer/"]
-    assert folders.complete(f"{tmp_path}/code/", "/nowhere") == [f"{tmp_path}/code/agent-multiplexer/"]
+    (tmp_path / "code" / "corral").mkdir(parents=True)
+    assert folders.complete("~/code/co", str(tmp_path)) == ["~/code/corral/"]
+    assert folders.complete(f"{tmp_path}/code/", "/nowhere") == [f"{tmp_path}/code/corral/"]
 
 
 def test_hidden_folders_only_when_typing_a_dot(tmp_path):

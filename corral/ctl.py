@@ -1,4 +1,4 @@
-"""cc-ctl: the commands tmux keybindings and popups call."""
+"""corral-ctl: the commands tmux keybindings and popups call."""
 
 import argparse
 import os
@@ -187,7 +187,7 @@ def _status() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="cc-ctl")
+    ap = argparse.ArgumentParser(prog="corral-ctl")
     sub = ap.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("goto")
     g.add_argument("n", type=int)

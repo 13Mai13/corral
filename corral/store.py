@@ -1,4 +1,4 @@
-"""Small JSON state shared by the sidebar and cc-ctl (seen times, pending renames, ...)."""
+"""Small JSON state shared by the sidebar and corral-ctl (seen times, pending renames, ...)."""
 
 import fcntl
 import json

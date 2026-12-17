@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from cc_sidebar import keys, paths, recover
+from corral import keys, paths, recover
 
 
 def _transcript(root, project, sid, cwd, entry="cli", title="", mtime=None):
@@ -104,7 +104,7 @@ def test_smartcase_matching():
 
 
 def _s(sid, started):
-    from cc_sidebar.sessions import Session
+    from corral.sessions import Session
 
     return Session(
         pid=started,
@@ -119,14 +119,14 @@ def _s(sid, started):
 
 
 def test_ordered_puts_arranged_first_and_new_ones_after_by_start():
-    from cc_sidebar.sessions import ordered
+    from corral.sessions import ordered
 
     got = ordered([_s("a", 1), _s("b", 2), _s("c", 3), _s("d", 4)], ["c", "a", "gone"])
     assert [s.session_id for s in got] == ["c", "a", "b", "d"]
 
 
 def test_moved_swaps_and_clamps_at_the_ends():
-    from cc_sidebar.sessions import moved
+    from corral.sessions import moved
 
     assert moved(["a", "b", "c"], "b", -1) == ["b", "a", "c"]
     assert moved(["a", "b", "c"], "b", 1) == ["a", "c", "b"]

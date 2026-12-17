@@ -108,10 +108,17 @@ def attach_panes(sessions: list[Session], panes: list[Pane]) -> None:
 
 
 def read_event(session_id: str) -> dict | None:
-    try:
-        return json.loads((paths.EVENTS_DIR / f"{session_id}.json").read_text())
-    except (OSError, ValueError):
-        return None
+    """The session's latest hook event. A plugin installed before the rename to corral
+    still writes to the old state folder, so that is read too (newest wins)."""
+    best = None
+    for d in (paths.EVENTS_DIR, paths.LEGACY_EVENTS_DIR):
+        try:
+            ev = json.loads((d / f"{session_id}.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(ev, dict) and (best is None or (ev.get("ts") or 0) > (best.get("ts") or 0)):
+            best = ev
+    return best
 
 
 def derive_state(status: str, status_updated_at: float, event: dict | None, seen_at: float | None) -> str:

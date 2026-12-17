@@ -56,9 +56,9 @@ jobs:
           tmux -V
       - run: uv sync --locked
       - name: Import every module
-        run: uv run python -c "import cc_sidebar.app, cc_sidebar.ctl, cc_sidebar.core, cc_sidebar.recover"
+        run: uv run python -c "import corral.app, corral.ctl, corral.core, corral.recover"
       - run: uv run pytest -q
       - name: Plugin hook script is valid
         run: bash -n plugin/hooks/event.sh && jq empty plugin/hooks/hooks.json .claude-plugin/marketplace.json plugin/.claude-plugin/plugin.json
       - name: Launcher script is valid
-        run: bash -n bin/cc-start
+        run: bash -n bin/corral

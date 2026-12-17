@@ -28,7 +28,7 @@ class Pane:
     title: str
     width: int
     role: str  # "sidebar", "placeholder" or ""
-    in_main: bool  # pane sits in the cc main window
+    in_main: bool  # pane sits in the corral main window
 
 
 def run(*args: str, check: bool = False) -> str:

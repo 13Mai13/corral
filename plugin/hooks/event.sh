@@ -1,7 +1,7 @@
 #!/bin/sh
-# Record the latest hook event of this session for the agent-multiplexer sidebar.
+# Record the latest hook event of this session for the corral sidebar.
 # Never blocks Claude: no output, always exit 0.
-dir="${CC_SIDEBAR_STATE:-$HOME/.local/state/cc-sidebar}/events"
+dir="${CORRAL_STATE:-$HOME/.local/state/corral}/events"
 input=$(cat)
 command -v jq >/dev/null 2>&1 || exit 0
 sid=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)

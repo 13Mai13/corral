@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from cc_sidebar.cost import CostTracker, message_cost, price_for
+from corral.cost import CostTracker, message_cost, price_for
 
 
 def touch_all(root, when):

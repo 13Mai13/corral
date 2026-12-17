@@ -1,4 +1,4 @@
-"""The sidebar: a Textual app in the left pane of the `cc` main window."""
+"""The sidebar: a Textual app in the left pane of the corral main window."""
 
 import os
 import subprocess
@@ -217,7 +217,7 @@ HELP = """\
  Esc        clear find
  ?          this help
 
-[b]Anywhere in cc[/b]
+[b]Anywhere in corral[/b]
  ⌥Space     sidebar ⇄ stage
  ⌥Tab       next waiting
  ⌥. ⌥,      next / prev session
@@ -359,7 +359,7 @@ class Sidebar(App):
     # ---- recovery -------------------------------------------------------------------
 
     def _remember_last_open(self, w: core.World) -> list[dict]:
-        """Keep what was open when cc last went away (a reboot, a killed tmux), for `u`
+        """Keep what was open when corral last went away (a reboot, a killed tmux), for `u`
         and for the offer on start. Returns the entries that can be brought back."""
         live = {s.session_id for s in read_claude_sessions()}  # anywhere, not just tmux
         offer = recover.restorable(w.ui.get("open", []), live)

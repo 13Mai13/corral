@@ -1,12 +1,12 @@
 {
-  "name": "agent-multiplexer",
+  "name": "corral",
   "owner": { "name": "Maialen Berrondo" },
   "plugins": [
     {
-      "name": "agent-multiplexer",
+      "name": "corral",
       "source": "./plugin",
       "version": "0.1.0",
-      "description": "Session state hooks for the agent-multiplexer sidebar"
+      "description": "Session state hooks for the corral sidebar"
     }
   ]
 }
