@@ -380,9 +380,12 @@ def recent_dirs(limit: int = 200) -> list[str]:
             seen[d] = None
         if len(seen) >= limit:
             break
-    code = Path.home() / "code"
-    if code.is_dir():
-        for d in sorted(code.iterdir()):
+    for parent in paths.PROJECT_DIRS:
+        try:
+            subdirs = sorted(Path(parent).iterdir())
+        except OSError:
+            continue
+        for d in subdirs:
             if d.is_dir() and not d.name.startswith("."):
                 seen.setdefault(str(d), None)
     return list(seen)

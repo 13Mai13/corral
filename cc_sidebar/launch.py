@@ -1,0 +1,116 @@
+"""agent-mux: attach to the `cc` tmux session (sidebar + stage), creating it if needed.
+
+Run it again from any terminal and it reattaches to the same window.
+"""
+
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+
+from . import paths
+
+
+def _exe(name: str) -> str:
+    """A sibling console script (works in a uv tool / pipx / project venv), else PATH."""
+    here = os.path.join(os.path.dirname(sys.executable), name)
+    return here if os.path.exists(here) else (shutil.which(name) or name)
+
+
+def _settings() -> dict[str, str]:
+    # The tmux server does not see this shell's env, so settings travel explicitly.
+    return {k: v for k, v in os.environ.items() if k.startswith("CC_SIDEBAR_")}
+
+
+def _tmux(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["tmux", *args], capture_output=True, text=True)
+
+
+def key_bindings(session: str, ctl: str) -> list[list[str]]:
+    """The tmux commands that bind the global keys, only inside `session`.
+
+    Laid out for a small split keyboard: one modifier (Alt) plus thumb or home-row keys.
+    Skips the Alt keys Claude's prompt uses (Alt+b/f/d word moves, Alt+Enter newline, Alt+p/t).
+    `ctl` is a ready-to-run shell command for cc-ctl.
+    """
+    only = f"#{{==:#{{session_name}},{session}}}"
+
+    def bind(key: str, action: str) -> list[str]:
+        return ["bind", "-n", key, "if", "-F", only, action, f"send-keys {key}"]
+
+    def run(args: str) -> str:
+        return f"run-shell -b {shlex.quote(f'{ctl} {args}')}"
+
+    popup = "display-popup -E -w 80% -h 70% -T ' recover a Claude session ' " + shlex.quote(
+        f"{ctl} recover-popup"
+    )
+    cmds = [
+        bind("M-Space", run("toggle #{pane_id}")),
+        bind("M-Tab", run("next-waiting")),
+        bind("M-.", run("cycle 1")),
+        bind("M-,", run("cycle -1")),
+        bind("M-z", run("zoom")),
+        bind("M-u", popup),
+    ]
+    cmds += [bind(f"M-{n}", run(f"goto {n}")) for n in range(1, 10)]
+    return cmds
+
+
+# Bound by older versions; unbound so the keys reach the app again.
+LEGACY_KEYS = ["M-0", "M-h", "M-j", "M-k", "M-l", "M-o", "M-`", "M-w"]
+
+
+def configure(session: str, ctl: str) -> None:
+    for args in (
+        # Server-wide bits Claude Code wants.
+        ["set", "-g", "focus-events", "on"],
+        ["set", "-g", "extended-keys", "on"],
+        # Session look: no status bar (the sidebar replaces it), titles go to the terminal.
+        ["set", "-t", session, "status", "off"],
+        ["set", "-t", session, "set-titles", "on"],
+        ["set", "-t", session, "set-titles-string", "cc · #{?#{@cc_stage},#{@cc_stage},sessions}"],
+        ["set", "-t", session, "remain-on-exit", "off"],
+        ["set-hook", "-t", session, "pane-exited", f"run-shell -b {shlex.quote(f'{ctl} refill')}"],
+    ):
+        _tmux(*args)
+    for key in LEGACY_KEYS:
+        _tmux("unbind", "-n", key)
+    for args in key_bindings(session, ctl):
+        _tmux(*args)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if any(a in ("-h", "--help") for a in argv):
+        print("usage: agent-mux [--no-attach]\n\nOpen (or reattach to) the Claude Code sidebar in tmux.")
+        return 0
+    if not shutil.which("tmux"):
+        print("agent-mux needs tmux (3.2 or newer). Install it, e.g. `brew install tmux`.", file=sys.stderr)
+        return 1
+    session = paths.TMUX_SESSION
+    settings = _settings()
+    env_prefix = " ".join(shlex.quote(f"{k}={v}") for k, v in settings.items())
+    ctl = (f"env {env_prefix} " if env_prefix else "") + shlex.quote(_exe("cc-ctl"))
+
+    if _tmux("has-session", "-t", f"={session}").returncode != 0:
+        size = shutil.get_terminal_size((200, 50))
+        env_args = [a for k, v in settings.items() for a in ("-e", f"{k}={v}")]
+        _tmux(
+            "new-session", "-d", "-s", session, "-n", "main",
+            "-x", str(size.columns), "-y", str(size.lines),
+            "-c", os.path.expanduser("~"), *env_args, _exe("cc-sidebar"),
+        )  # fmt: skip
+        _tmux("set", "-w", "-t", f"{session}:main", "@cc_main", "1")
+        _tmux("set", "-p", "-t", f"{session}:main.{{top-left}}", "@cc_role", "sidebar")
+    configure(session, ctl)
+
+    if "--no-attach" in argv:
+        return 0
+    if os.environ.get("TMUX"):
+        os.execvp("tmux", ["tmux", "switch-client", "-t", f"={session}"])
+    os.execvp("tmux", ["tmux", "attach", "-t", f"={session}"])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
