@@ -69,7 +69,7 @@ def configure(session: str, ctl: str) -> None:
         # Session look: no status bar (the sidebar replaces it), titles go to the terminal.
         ["set", "-t", session, "status", "off"],
         ["set", "-t", session, "set-titles", "on"],
-        ["set", "-t", session, "set-titles-string", "corral · #{?#{@cc_stage},#{@cc_stage},sessions}"],
+        ["set", "-t", session, "set-titles-string", "🐓 #{?#{@cc_stage},#{@cc_stage},corral}"],
         ["set", "-t", session, "remain-on-exit", "off"],
         ["set-hook", "-t", session, "pane-exited", f"run-shell -b {shlex.quote(f'{ctl} refill')}"],
     ):

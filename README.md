@@ -1,10 +1,14 @@
-# corral
+# 🐓 corral
 
 [![CI](https://github.com/13Mai13/corral/actions/workflows/ci.yml/badge.svg)](https://github.com/13Mai13/corral/actions/workflows/ci.yml)
 
-**One terminal window for all your Claude Code sessions.** A sidebar lists every
-live session. You can rename sessions, jump between them, see which ones are
-waiting for you, and see how much you've spent today against your daily cap.
+**Round up all your coding agents in one farmyard.** corral is a tmux sidebar
+that keeps every Claude Code session in one terminal window: who's busy pecking
+away, who's clucking for your attention, and how much feed 🌽 they've eaten
+today against your daily cap.
+
+No more hunting through terminal tabs for the one agent that's been waiting on
+you for twenty minutes. Everyone's in the corral. 🐓
 
 ```
 ┌─ Ghostty ──────────────────────────────────────────────────────────────────────┐
@@ -14,7 +18,7 @@ waiting for you, and see how much you've spent today against your daily cap.
 │   1 🟢 api rate limiter          │                                             │
 │       $31.07 · billing-api       │        the session you picked lives here    │
 │ ▌ 2 🟡 sidebar plugin            │        (the "stage")                        │
-│       $3.27 · corral  │                                             │
+│       $3.27 · corral             │                                             │
 │   3 🟡 flaky test hunt           │                                             │
 │       asks permission · $12.40   │                                             │
 │   4 ⚪ blog draft                │                                             │
@@ -24,26 +28,26 @@ waiting for you, and see how much you've spent today against your daily cap.
 └──────────────────────────────────┴─────────────────────────────────────────────┘
 ```
 
-It's built on tmux, but you don't need to know tmux to use it. Each session runs
-in its own hidden tmux window. Opening one swaps it onto the stage, so the
-sidebar never moves.
+It's built on tmux, but you don't need to know tmux to use it. Each session lives
+in its own hidden tmux window (its own little coop). Opening one swaps it onto
+the stage, so the sidebar never moves.
 
 ## What it does
 
 - **Every live session in one list**, in the order you started them, so session 3 stays session 3 until you move it (`Shift+J` / `Shift+K`).
 - **Status at a glance**
-  - 🟢 working
-  - 🟡 waiting for you: it finished since you last looked, or it's asking for permission
-  - ⚪ idle
+  - 🟢 working: pecking away
+  - 🟡 waiting for you: it finished since you last looked, or it's asking for permission (clucking)
+  - ⚪ idle: roosting
 
   Waiting rows are highlighted, not moved.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
 - **Today's spend.** The header shows `$spent / $cap` with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
 - **New sessions.** `n` opens a picker of your recent Claude folders (plus the subfolders of `CORRAL_PROJECT_DIRS`). To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.
-- **Recover closed sessions.** `u` (or `Alt+u` from anywhere) lists sessions that aren't running, newest first, with name, folder and when you last used them. Pick one and it's resumed where it left off (`claude --resume`, in its own folder). Type to filter.
+- **Recover closed sessions.** Nobody gets left outside the fence: press `u` (or `Alt+u` from anywhere) for a list of sessions that aren't running, newest first, with name, folder and when you last used them. Pick one and it's resumed where it left off (`claude --resume`, in its own folder). Type to filter.
 - **Survives reboots.** corral remembers which sessions were open. If it starts empty (after a reboot, or after tmux was killed), it asks whether to reopen them. Say no and they stay at the top of the `u` list. A session that's already running somewhere is never started twice.
 - **Picks up forgotten sessions.** On start, Claude panes left running in *detached* tmux sessions are moved in. Panes where Claude has exited are left alone.
-- **Cleans up after itself.** When Claude exits, its pane closes and the stage shows the next waiting session (or the most recently active one).
+- **Cleans up after itself.** 🧹 When Claude exits, its pane closes and the stage shows the next waiting session (or the most recently active one).
 
 ## Install
 
@@ -158,7 +162,7 @@ Set these as environment variables before running `corral`:
 | `CORRAL_NO_ADOPT` | unset | set to skip pulling in detached tmux sessions |
 | `CORRAL_PROJECT_DIRS` | unset | folders whose subfolders the new-session picker lists, `:`-separated (e.g. `~/code:~/work`) |
 
-## Limits
+## Fences (limits)
 
 - Only live sessions are listed. Closed ones are behind `u`.
 - Claude sessions running in plain terminal windows (outside tmux) aren't shown.
@@ -179,4 +183,4 @@ the CLI, [`launch.py`](corral/launch.py) the `corral` launcher (tmux session and
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Happy herding! 🐓

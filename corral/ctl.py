@@ -165,7 +165,7 @@ def _recover_popup() -> int:
 def _placeholder() -> int:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     print(
-        "\n\n   No Claude session here yet.\n\n"
+        "\n\n   🐓 Nobody on stage yet.\n\n"
         "   n in the sidebar      new session\n"
         "   u in the sidebar      recover a session\n"
         "   Alt+Space             go to the sidebar\n"
