@@ -5,6 +5,7 @@
     {
       "name": "agent-multiplexer",
       "source": "./plugin",
+      "version": "0.1.0",
       "description": "Session state hooks for the agent-multiplexer sidebar"
     }
   ]
