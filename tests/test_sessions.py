@@ -1,7 +1,6 @@
 import math
 
-from cc_sidebar.sessions import (IDLE, PERMISSION, WAITING, WORKING, derive_state,
-                                 input_is_empty)
+from cc_sidebar.sessions import IDLE, PERMISSION, WAITING, WORKING, derive_state, input_is_empty
 
 BORDER = "\x1b[2m" + "─" * 40 + "\x1b[0m"
 
@@ -37,8 +36,9 @@ def test_without_plugin_events_session_file_is_enough():
 
 
 def test_empty_prompt_box():
-    screen = "\n".join(["❯ /rename old", "  ⎿  Session renamed", BORDER,
-                        "\x1b[39m❯ \x1b[0m", BORDER, "  ⏵⏵ auto mode on"])
+    screen = "\n".join(
+        ["❯ /rename old", "  ⎿  Session renamed", BORDER, "\x1b[39m❯ \x1b[0m", BORDER, "  ⏵⏵ auto mode on"]
+    )
     assert input_is_empty(screen)
 
 
@@ -63,8 +63,17 @@ def test_background_shell_is_idle_not_working():
 
 def _s(**kw):
     from cc_sidebar.sessions import Session
-    base = dict(pid=1, session_id="x", cwd="/u/proj", name="", name_source="",
-                status="idle", started_at=0, status_updated_at=0)
+
+    base = dict(
+        pid=1,
+        session_id="x",
+        cwd="/u/proj",
+        name="",
+        name_source="",
+        status="idle",
+        started_at=0,
+        status_updated_at=0,
+    )
     base.update(kw)
     return Session(**base)
 

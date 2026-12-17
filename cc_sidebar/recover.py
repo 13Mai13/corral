@@ -78,12 +78,12 @@ def closed_sessions(live_ids: set[str], limit: int = 50) -> list[Closed]:
 
 def open_entries(sessions) -> list[dict]:
     """What to remember about the sessions open in `cc` right now."""
-    return [{"id": s.session_id, "cwd": s.cwd, "name": s.display_name}
-            for s in sessions if s.session_id]
+    return [{"id": s.session_id, "cwd": s.cwd, "name": s.display_name} for s in sessions if s.session_id]
 
 
-def next_open(prev: list, live: list[dict], gone_since: dict[str, float], now: float,
-              grace: float = 5.0) -> list[dict]:
+def next_open(
+    prev: list, live: list[dict], gone_since: dict[str, float], now: float, grace: float = 5.0
+) -> list[dict]:
     """The open set to remember: everything live, plus sessions that vanished less than
     `grace` seconds ago. When tmux or the machine goes down, Claude can die a moment
     before the sidebar does; the grace keeps that last tick from forgetting them.

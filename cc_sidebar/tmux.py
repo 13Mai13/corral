@@ -2,9 +2,17 @@ import subprocess
 from dataclasses import dataclass
 
 FIELDS = [
-    "pane_id", "pane_pid", "pane_tty", "session_name", "session_attached",
-    "window_id", "pane_current_command", "pane_title", "pane_width",
-    "@cc_role", "@cc_main",
+    "pane_id",
+    "pane_pid",
+    "pane_tty",
+    "session_name",
+    "session_attached",
+    "window_id",
+    "pane_current_command",
+    "pane_title",
+    "pane_width",
+    "@cc_role",
+    "@cc_main",
 ]
 
 
@@ -19,8 +27,8 @@ class Pane:
     command: str
     title: str
     width: int
-    role: str        # "sidebar", "placeholder" or ""
-    in_main: bool    # pane sits in the cc main window
+    role: str  # "sidebar", "placeholder" or ""
+    in_main: bool  # pane sits in the cc main window
 
 
 def run(*args: str, check: bool = False) -> str:
@@ -37,11 +45,21 @@ def list_panes() -> list[Pane]:
         p = line.split("\t")
         if len(p) != len(FIELDS):
             continue
-        panes.append(Pane(
-            id=p[0], pid=int(p[1] or 0), tty=p[2], session=p[3],
-            attached=p[4] not in ("", "0"), window=p[5], command=p[6],
-            title=p[7], width=int(p[8] or 0), role=p[9], in_main=p[10] == "1",
-        ))
+        panes.append(
+            Pane(
+                id=p[0],
+                pid=int(p[1] or 0),
+                tty=p[2],
+                session=p[3],
+                attached=p[4] not in ("", "0"),
+                window=p[5],
+                command=p[6],
+                title=p[7],
+                width=int(p[8] or 0),
+                role=p[9],
+                in_main=p[10] == "1",
+            )
+        )
     return panes
 
 
@@ -50,5 +68,4 @@ def capture(pane_id: str) -> str:
 
 
 def has_session(name: str) -> bool:
-    return subprocess.run(["tmux", "has-session", "-t", f"={name}"],
-                          capture_output=True).returncode == 0
+    return subprocess.run(["tmux", "has-session", "-t", f"={name}"], capture_output=True).returncode == 0
