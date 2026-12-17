@@ -3,15 +3,23 @@
 import fcntl
 import json
 import os
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Generator
+from typing import Any
 
 from .paths import STATE_DIR, UI_FILE
 
 
 def _empty() -> dict[str, Any]:
-    return {"seen": {}, "renames": {}, "previous": None, "notified": {},
-            "open": [], "last_open": [], "order": []}
+    return {
+        "seen": {},
+        "renames": {},
+        "previous": None,
+        "notified": {},
+        "open": [],
+        "last_open": [],
+        "order": [],
+    }
 
 
 def load() -> dict[str, Any]:

@@ -1,5 +1,6 @@
 """Find live Claude Code sessions, match them to tmux panes and work out their state."""
 
+import contextlib
 import json
 import os
 import re
@@ -21,13 +22,13 @@ class Session:
     name: str
     name_source: str
     status: str
-    started_at: float          # seconds
-    status_updated_at: float   # seconds
+    started_at: float  # seconds
+    status_updated_at: float  # seconds
     pane: Pane | None = None
     state: str = IDLE
     pending_name: str | None = None
-    title: str = ""            # Claude's ai-title from the transcript
-    last_active: float = 0.0   # seconds; latest of the session file and the transcript
+    title: str = ""  # Claude's ai-title from the transcript
+    last_active: float = 0.0  # seconds; latest of the session file and the transcript
     cost_today: float = 0.0
     extra: dict = field(default_factory=dict)
 
@@ -74,16 +75,18 @@ def read_claude_sessions() -> list[Session]:
         pid = d.get("pid")
         if not isinstance(pid, int) or d.get("kind", "interactive") != "interactive" or not _alive(pid):
             continue
-        out.append(Session(
-            pid=pid,
-            session_id=d.get("sessionId", ""),
-            cwd=d.get("cwd", ""),
-            name=d.get("name") or "",
-            name_source=d.get("nameSource") or "",
-            status=d.get("status", "idle"),
-            started_at=(d.get("startedAt") or 0) / 1000,
-            status_updated_at=(d.get("statusUpdatedAt") or d.get("updatedAt") or 0) / 1000,
-        ))
+        out.append(
+            Session(
+                pid=pid,
+                session_id=d.get("sessionId", ""),
+                cwd=d.get("cwd", ""),
+                name=d.get("name") or "",
+                name_source=d.get("nameSource") or "",
+                status=d.get("status", "idle"),
+                started_at=(d.get("startedAt") or 0) / 1000,
+                status_updated_at=(d.get("statusUpdatedAt") or d.get("updatedAt") or 0) / 1000,
+            )
+        )
     return out
 
 
@@ -111,8 +114,7 @@ def read_event(session_id: str) -> dict | None:
         return None
 
 
-def derive_state(status: str, status_updated_at: float, event: dict | None,
-                 seen_at: float | None) -> str:
+def derive_state(status: str, status_updated_at: float, event: dict | None, seen_at: float | None) -> str:
     """Pure: the sidebar state of one session.
 
     - permission: the last hook event is a permission/elicitation prompt
@@ -122,10 +124,10 @@ def derive_state(status: str, status_updated_at: float, event: dict | None,
     """
     ev_name = (event or {}).get("event")
     ev_ts = float((event or {}).get("ts") or 0)
-    if ev_name == "Notification" and _is_permission(event):
-        # A denied prompt ends without a later hook; trust the session file if it moved on.
-        if not (status in ("idle", "shell") and status_updated_at > ev_ts + 2):
-            return PERMISSION
+    # A denied prompt ends without a later hook; trust the session file if it moved on.
+    moved_on = status in ("idle", "shell") and status_updated_at > ev_ts + 2
+    if ev_name == "Notification" and _is_permission(event) and not moved_on:
+        return PERMISSION
     if status not in ("idle", "shell"):  # "shell": idle, a background shell still runs
         return WORKING
     finished_at = max(status_updated_at, ev_ts if ev_name == "Stop" else 0)
@@ -188,9 +190,10 @@ def _scan_tail(path: str, size: int) -> tuple[str, float]:
     """(newest ai-title, newest message timestamp). Both repeat often, so the tail of
     the file usually has them; the whole file is read only when it does not."""
     from datetime import datetime
+
     title, last = "", 0.0
     with open(path, "rb") as f:
-        for start in ([max(size - _TAIL, 0), 0] if size > _TAIL else [0]):
+        for start in [max(size - _TAIL, 0), 0] if size > _TAIL else [0]:
             f.seek(start)
             for raw in reversed(f.read().split(b"\n")):
                 is_title = b'"ai-title"' in raw or b'"custom-title"' in raw
@@ -205,10 +208,8 @@ def _scan_tail(path: str, size: int) -> tuple[str, float]:
                     title = " ".join(str(t).split()) if t else ""
                 ts = row.get("timestamp")
                 if not last and isinstance(ts, str) and row.get("type") in ("user", "assistant", "system"):
-                    try:
+                    with contextlib.suppress(ValueError):
                         last = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
-                    except ValueError:
-                        pass
                 if title and last:
                     return title, last
     return title, last

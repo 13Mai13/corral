@@ -12,9 +12,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths, store, tmux
-from .sessions import (PERMISSION, SHELLS, Session, attach_panes, attach_transcripts,
-                       derive_state, input_is_empty, moved, ordered, read_claude_sessions,
-                       read_event)
+from .sessions import (
+    PERMISSION,
+    SHELLS,
+    Session,
+    attach_panes,
+    attach_transcripts,
+    derive_state,
+    input_is_empty,
+    moved,
+    ordered,
+    read_claude_sessions,
+    read_event,
+)
 from .tmux import Pane
 
 CC = paths.TMUX_SESSION
@@ -23,8 +33,8 @@ CC = paths.TMUX_SESSION
 @dataclass
 class World:
     panes: list[Pane]
-    sessions: list[Session]      # live Claude sessions inside `cc`, stable order
-    outside: list[Session]       # live Claude sessions in other tmux sessions
+    sessions: list[Session]  # live Claude sessions inside `cc`, stable order
+    outside: list[Session]  # live Claude sessions in other tmux sessions
     ui: dict
 
     @property
@@ -36,8 +46,9 @@ class World:
         sb = self.sidebar
         if not sb:
             return None
-        return next((p for p in self.panes
-                     if p.session == CC and p.window == sb.window and p.id != sb.id), None)
+        return next(
+            (p for p in self.panes if p.session == CC and p.window == sb.window and p.id != sb.id), None
+        )
 
     def by_pane(self, pane_id: str | None) -> Session | None:
         return next((s for s in self.sessions if s.pane_id == pane_id), None)
@@ -62,6 +73,7 @@ def snapshot() -> World:
 
 
 # ---- moving panes -------------------------------------------------------------------
+
 
 def _fit_sidebar(sb_id: str) -> None:
     tmux.run("resize-pane", "-t", sb_id, "-x", str(paths.SIDEBAR_WIDTH))
@@ -189,9 +201,12 @@ def toggle_focus(world: World, active: str = "") -> None:
 
 def open_popup(title: str, *ctl_args: str) -> None:
     import subprocess
-    subprocess.Popen(["tmux", "display-popup", "-E", "-w", "80%", "-h", "70%",
-                      "-T", f" {title} ", *ctl_cmd(*ctl_args)],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    subprocess.Popen(
+        ["tmux", "display-popup", "-E", "-w", "80%", "-h", "70%", "-T", f" {title} ", *ctl_cmd(*ctl_args)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 def refill(world: World) -> None:
@@ -210,8 +225,9 @@ def refill(world: World) -> None:
     if ph:
         goto(world, ph.id, focus=False)
         return
-    new = tmux.run("split-window", "-h", "-d", "-t", sb.id, "-P", "-F", "#{pane_id}",
-                   *ctl_cmd("placeholder")).strip()
+    new = tmux.run(
+        "split-window", "-h", "-d", "-t", sb.id, "-P", "-F", "#{pane_id}", *ctl_cmd("placeholder")
+    ).strip()
     if new:
         tmux.run("set-option", "-p", "-t", new, "@cc_role", "placeholder")
         _fit_sidebar(sb.id)
@@ -296,6 +312,7 @@ def restore(entries: list[dict]) -> int:
 
 # ---- names --------------------------------------------------------------------------
 
+
 def request_rename(pane_id: str, name: str) -> None:
     name = " ".join(name.split())
     if not name:
@@ -338,6 +355,7 @@ def apply_renames(world: World) -> None:
 
 
 # ---- helpers ------------------------------------------------------------------------
+
 
 def ctl_cmd(*args: str) -> list[str]:
     exe = str(Path(sys.executable).with_name("cc-ctl"))

@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install tmux and jq
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then brew install tmux jq; else sudo apt-get update -q && sudo apt-get install -yq tmux jq; fi
+          tmux -V
+      - run: uv sync --locked
+      - name: Import every module
+        run: uv run python -c "import cc_sidebar.app, cc_sidebar.ctl, cc_sidebar.core, cc_sidebar.recover"
+      - run: uv run pytest -q
+      - name: Plugin hook script is valid
+        run: bash -n plugin/hooks/event.sh && jq empty plugin/hooks/hooks.json .claude-plugin/marketplace.json plugin/.claude-plugin/plugin.json
+      - name: Launcher script is valid
+        run: bash -n bin/cc-start

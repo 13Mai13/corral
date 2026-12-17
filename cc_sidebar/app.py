@@ -32,8 +32,7 @@ def bar(fraction: float, width: int) -> Text:
 
 def notify_mac(title: str, text: str) -> None:
     script = f'display notification "{text}" with title "{title}" sound name "Submarine"'
-    subprocess.Popen(["osascript", "-e", script], stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+    subprocess.Popen(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class Rows(Static):
@@ -47,8 +46,7 @@ class Rows(Static):
         self.costs: dict[str, float] = {}
         self.search = ""
 
-    def set_data(self, sessions: list[Session], stage_id: str | None,
-                 costs: dict[str, float]) -> None:
+    def set_data(self, sessions: list[Session], stage_id: str | None, costs: dict[str, float]) -> None:
         cur = self.current
         self.sessions, self.stage_id, self.costs = sessions, stage_id, costs
         if cur:  # keep the cursor on the same session when rows come and go
@@ -175,8 +173,11 @@ class Confirm(ModalScreen[bool]):
     Confirm > Vertical { width: 100%; height: auto; border: round $accent; padding: 0 1; background: $surface; }
     Confirm.danger > Vertical { border: round red; }
     """
-    BINDINGS = [Binding("y", "yes", show=False), Binding("enter,space", "soft_yes", show=False),
-                Binding("n,escape", "no", show=False)]
+    BINDINGS = [
+        Binding("y", "yes", show=False),
+        Binding("enter,space", "soft_yes", show=False),
+        Binding("n,escape", "no", show=False),
+    ]
 
     def __init__(self, text: str, yes: str = "kill", no: str = "cancel", danger: bool = True) -> None:
         super().__init__(classes="danger" if danger else "")
@@ -250,8 +251,7 @@ class Help(ModalScreen[None]):
 class FindLine(Input):
     """The `/` line at the bottom: filters as you type."""
 
-    BINDINGS = [Binding("escape", "cancel", show=False),
-                Binding("ctrl+c", "cancel", show=False)]
+    BINDINGS = [Binding("escape", "cancel", show=False), Binding("ctrl+c", "cancel", show=False)]
 
     def __init__(self) -> None:
         super().__init__(id="findline")
@@ -295,8 +295,10 @@ class Sidebar(App):
     def compose(self) -> ComposeResult:
         yield Static(id="header")
         yield Rows()
-        yield Static(Text.assemble(("🟢 working ", "grey70"), ("🟡 needs you ", "grey70"),
-                                   ("⚪ idle", "grey70")), id="legend")
+        yield Static(
+            Text.assemble(("🟢 working ", "grey70"), ("🟡 needs you ", "grey70"), ("⚪ idle", "grey70")),
+            id="legend",
+        )
         yield Static(self.HINT, id="hint")
         with Horizontal(id="findrow"):
             yield Static("/", id="findprefix")
@@ -368,8 +370,9 @@ class Sidebar(App):
 
     def _record_open(self, w: core.World) -> None:
         now = time.time()
-        entries = recover.next_open(w.ui.get("open", []), recover.open_entries(w.sessions),
-                                    self.gone_since, now)
+        entries = recover.next_open(
+            w.ui.get("open", []), recover.open_entries(w.sessions), self.gone_since, now
+        )
         if entries != w.ui.get("open"):
             with store.update() as ui:
                 ui["open"] = entries
@@ -385,8 +388,15 @@ class Sidebar(App):
                 self.flash(f"brought back {n} session{'s' * (n != 1)}")
                 self.tick()
 
-        self.push_screen(Confirm(f"Reopen what you had\nopen last time?\n{names}{more}\n",
-                                 yes="yes", no="no (u later)", danger=False), done)
+        self.push_screen(
+            Confirm(
+                f"Reopen what you had\nopen last time?\n{names}{more}\n",
+                yes="yes",
+                no="no (u later)",
+                danger=False,
+            ),
+            done,
+        )
 
     @work(thread=True, exclusive=True)
     def refresh_cost(self) -> None:

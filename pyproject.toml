@@ -10,7 +10,7 @@ cc-sidebar = "cc_sidebar.app:main"
 cc-ctl = "cc_sidebar.ctl:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.8"]
 
 [build-system]
 requires = ["hatchling"]
@@ -18,3 +18,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["cc_sidebar"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["E501"]  # the formatter owns line length; long CSS strings stay readable
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

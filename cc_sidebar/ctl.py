@@ -16,10 +16,21 @@ def _new_popup() -> int:
     fzf = shutil.which("fzf")
     dirs = core.recent_dirs()
     if fzf:
-        res = subprocess.run([fzf, "--prompt", "directory> ", "--height", "100%",
-                              "--header", "New Claude session: pick a directory (Esc to cancel)"],
-                             input="\n".join(dirs), capture_output=False,
-                             stdout=subprocess.PIPE, text=True)
+        res = subprocess.run(
+            [
+                fzf,
+                "--prompt",
+                "directory> ",
+                "--height",
+                "100%",
+                "--header",
+                "New Claude session: pick a directory (Esc to cancel)",
+            ],
+            input="\n".join(dirs),
+            capture_output=False,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
         directory = res.stdout.strip()
     else:
         directory = input("Directory: ").strip()
@@ -45,19 +56,34 @@ def _recover_popup() -> int:
     now = time.time()
     rows = []
     if last:
-        rows.append(("all", f"↺ all {len(last)} open last time: "
-                            + ", ".join(e.get("name") or "?" for e in last)))
+        rows.append(
+            ("all", f"↺ all {len(last)} open last time: " + ", ".join(e.get("name") or "?" for e in last))
+        )
     for c in closed:
         folder = os.path.basename(c.cwd)[:22]
         rows.append((c.session_id, f"{ago(c.last_active, now):>7}  {folder:<22}  {c.label}"))
 
     fzf = shutil.which("fzf")
     if fzf:
-        res = subprocess.run([fzf, "--prompt", "recover> ", "--height", "100%",
-                              "--delimiter", "\t", "--with-nth", "2..", "--no-sort",
-                              "--header", "Resume a closed Claude session (type to filter, Esc to cancel)"],
-                             input="\n".join(f"{k}\t{label}" for k, label in rows),
-                             stdout=subprocess.PIPE, text=True)
+        res = subprocess.run(
+            [
+                fzf,
+                "--prompt",
+                "recover> ",
+                "--height",
+                "100%",
+                "--delimiter",
+                "\t",
+                "--with-nth",
+                "2..",
+                "--no-sort",
+                "--header",
+                "Resume a closed Claude session (type to filter, Esc to cancel)",
+            ],
+            input="\n".join(f"{k}\t{label}" for k, label in rows),
+            stdout=subprocess.PIPE,
+            text=True,
+        )
         key = res.stdout.split("\t", 1)[0].strip()
     else:
         for i, (_, label) in enumerate(rows, 1):
@@ -79,11 +105,13 @@ def _recover_popup() -> int:
 
 def _placeholder() -> int:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    print("\n\n   No Claude session here yet.\n\n"
-          "   n in the sidebar      new session\n"
-          "   u in the sidebar      recover a session\n"
-          "   Alt+Space             go to the sidebar\n"
-          "   ? in the sidebar      all keys\n")
+    print(
+        "\n\n   No Claude session here yet.\n\n"
+        "   n in the sidebar      new session\n"
+        "   u in the sidebar      recover a session\n"
+        "   Alt+Space             go to the sidebar\n"
+        "   ? in the sidebar      all keys\n"
+    )
     while True:
         time.sleep(3600)
 
@@ -108,9 +136,20 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("step", type=int)
     t = sub.add_parser("toggle")
     t.add_argument("pane", nargs="?", default="")
-    for name in ("back", "next-waiting", "prev-waiting", "stage", "sidebar", "zoom", "refill", "adopt", "new-popup",
-                 "recover-popup",
-                 "placeholder", "status"):
+    for name in (
+        "back",
+        "next-waiting",
+        "prev-waiting",
+        "stage",
+        "sidebar",
+        "zoom",
+        "refill",
+        "adopt",
+        "new-popup",
+        "recover-popup",
+        "placeholder",
+        "status",
+    ):
         sub.add_parser(name)
     args = ap.parse_args(argv)
 

@@ -11,7 +11,7 @@ import os
 import re
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # $ per million tokens: (input, output, cache read). Cache writes are 1.25x input
@@ -66,8 +66,7 @@ def message_cost(model: str, usage: dict) -> float:
     p_in, p_out, p_read = price_for(model) or FALLBACK
     if price_for(model) == PRICES["claude-haiku-5-5"] and inp + read + w5m + w1h > 100_000:
         p_in, p_out, p_read = HAIKU_55_LONG
-    cost = (inp * p_in + out * p_out + read * p_read
-            + w5m * p_in * 1.25 + w1h * p_in * 2.0) / 1e6
+    cost = (inp * p_in + out * p_out + read * p_read + w5m * p_in * 1.25 + w1h * p_in * 2.0) / 1e6
     if usage.get("speed") == "fast":
         cost *= 2
     searches = (usage.get("server_tool_use") or {}).get("web_search_requests") or 0
@@ -75,8 +74,8 @@ def message_cost(model: str, usage: dict) -> float:
 
 
 def utc_day_start(now: datetime | None = None) -> datetime:
-    now = now or datetime.now(timezone.utc)
-    return now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    now = now or datetime.now(UTC)
+    return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 @dataclass

@@ -1,5 +1,7 @@
 # agent-multiplexer
 
+[![CI](https://github.com/13Mai13/agent-multiplexer/actions/workflows/ci.yml/badge.svg)](https://github.com/13Mai13/agent-multiplexer/actions/workflows/ci.yml)
+
 **One terminal window for all your Claude Code sessions.** A sidebar lists every
 live session. You can rename sessions, jump between them, see which ones are
 waiting for you, and see how much you've spent today against your daily cap.
@@ -152,6 +154,7 @@ Set these as environment variables before running `cc`:
 
 ```sh
 uv run pytest           # cost math, status logic, prompt-box detection, recovery
+uv run ruff check . && uv run ruff format .   # lint and format (CI checks both)
 uv run cc-ctl status    # what the sidebar sees, as text
 ```
 

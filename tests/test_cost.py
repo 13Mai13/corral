@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -13,8 +13,15 @@ def touch_all(root, when):
 
 
 def row(mid, ts, usage, sid="s1", model="claude-opus-5-5", req="r1", typ="assistant"):
-    return json.dumps({"type": typ, "timestamp": ts, "sessionId": sid, "requestId": req,
-                       "message": {"id": mid, "model": model, "usage": usage}})
+    return json.dumps(
+        {
+            "type": typ,
+            "timestamp": ts,
+            "sessionId": sid,
+            "requestId": req,
+            "message": {"id": mid, "model": model, "usage": usage},
+        }
+    )
 
 
 def test_price_lookup_prefers_longest_prefix():
@@ -26,10 +33,12 @@ def test_price_lookup_prefers_longest_prefix():
 
 
 def test_message_cost_counts_every_bucket():
-    usage = {"input_tokens": 1_000_000, "output_tokens": 1_000_000,
-             "cache_read_input_tokens": 1_000_000,
-             "cache_creation": {"ephemeral_5m_input_tokens": 1_000_000,
-                                "ephemeral_1h_input_tokens": 1_000_000}}
+    usage = {
+        "input_tokens": 1_000_000,
+        "output_tokens": 1_000_000,
+        "cache_read_input_tokens": 1_000_000,
+        "cache_creation": {"ephemeral_5m_input_tokens": 1_000_000, "ephemeral_1h_input_tokens": 1_000_000},
+    }
     # 4 + 20 + 0.20 + 4*1.25 + 4*2
     assert message_cost("claude-opus-5-5", usage) == pytest.approx(37.2)
 
@@ -50,17 +59,21 @@ def test_tracker_today_only_dedupes_and_splits_by_session(tmp_path):
     (proj / "sub" / "subagents").mkdir(parents=True)
     m = {"output_tokens": 100_000}  # $2 on Opus 5.5
     f = proj / "sub" / "a.jsonl"
-    f.write_text("\n".join([
-        row("m0", "2026-12-10T23:59:59.000Z", m),            # yesterday: ignored
-        row("m1", "2026-12-11T01:00:00.000Z", {"output_tokens": 50_000}),
-        row("m1", "2026-12-11T01:00:01.000Z", m),            # same message, bigger: replaces
-        row("m1", "2026-12-11T01:00:02.000Z", m),            # duplicate: ignored
-        row("m2", "2026-12-11T02:00:00.000Z", m, sid="s2"),
-        json.dumps({"type": "user", "message": {"content": "usage"}}),
-    ]) + "\n")
-    (proj / "sub" / "subagents" / "agent-x.jsonl").write_text(
-        row("m3", "2026-12-11T03:00:00.000Z", m) + "\n")
-    now = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
+    f.write_text(
+        "\n".join(
+            [
+                row("m0", "2026-12-10T23:59:59.000Z", m),  # yesterday: ignored
+                row("m1", "2026-12-11T01:00:00.000Z", {"output_tokens": 50_000}),
+                row("m1", "2026-12-11T01:00:01.000Z", m),  # same message, bigger: replaces
+                row("m1", "2026-12-11T01:00:02.000Z", m),  # duplicate: ignored
+                row("m2", "2026-12-11T02:00:00.000Z", m, sid="s2"),
+                json.dumps({"type": "user", "message": {"content": "usage"}}),
+            ]
+        )
+        + "\n"
+    )
+    (proj / "sub" / "subagents" / "agent-x.jsonl").write_text(row("m3", "2026-12-11T03:00:00.000Z", m) + "\n")
+    now = datetime(2026, 12, 11, 12, tzinfo=UTC)
     touch_all(proj, now)
     t = CostTracker(proj)
     t.refresh(now)
@@ -85,11 +98,10 @@ def test_tracker_today_only_dedupes_and_splits_by_session(tmp_path):
 def test_tracker_resets_at_utc_midnight(tmp_path):
     proj = tmp_path / "p"
     proj.mkdir()
-    (proj / "a.jsonl").write_text(row("m1", "2026-12-11T01:00:00.000Z",
-                                      {"output_tokens": 100_000}) + "\n")
-    touch_all(proj, datetime(2026, 12, 11, 12, tzinfo=timezone.utc))
+    (proj / "a.jsonl").write_text(row("m1", "2026-12-11T01:00:00.000Z", {"output_tokens": 100_000}) + "\n")
+    touch_all(proj, datetime(2026, 12, 11, 12, tzinfo=UTC))
     t = CostTracker(proj)
-    t.refresh(datetime(2026, 12, 11, 12, tzinfo=timezone.utc))
+    t.refresh(datetime(2026, 12, 11, 12, tzinfo=UTC))
     assert t.snapshot()[0] == pytest.approx(2.0)
-    t.refresh(datetime(2026, 12, 12, 0, 5, tzinfo=timezone.utc))
+    t.refresh(datetime(2026, 12, 12, 0, 5, tzinfo=UTC))
     assert t.snapshot()[0] == 0
