@@ -10,7 +10,8 @@ from .paths import STATE_DIR, UI_FILE
 
 
 def _empty() -> dict[str, Any]:
-    return {"seen": {}, "renames": {}, "previous": None, "notified": {}}
+    return {"seen": {}, "renames": {}, "previous": None, "notified": {},
+            "open": [], "last_open": [], "order": []}
 
 
 def load() -> dict[str, Any]:

@@ -18,7 +18,7 @@ waiting for you, and see how much you've spent today against your daily cap.
 │   4 ⚪ blog draft                │                                             │
 │       $0.85 · blog               │ ─────────────────────────────────────────── │
 │                                  │ ❯                                           │
-│ ⏎ open  r rename  n new  x kill  │ ─────────────────────────────────────────── │
+│ ␣ open  f full  n new  u recover │ ─────────────────────────────────────────── │
 └──────────────────────────────────┴─────────────────────────────────────────────┘
 ```
 
@@ -28,7 +28,7 @@ sidebar never moves.
 
 ## What it does
 
-- **Every live session in one list**, in the order you started them, so session 3 is always session 3.
+- **Every live session in one list**, in the order you started them, so session 3 stays session 3 until you move it (`Shift+J` / `Shift+K`).
 - **Status at a glance**
   - 🟢 working
   - 🟡 waiting for you: it finished since you last looked, or it's asking for permission
@@ -38,6 +38,8 @@ sidebar never moves.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
 - **Today's spend.** The header shows `$spent / $cap` with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
 - **New sessions.** `n` opens an fzf picker over your recent Claude directories and `~/code/*`, with an optional name.
+- **Recover closed sessions.** `u` (or `Alt+u` from anywhere) lists sessions that aren't running, newest first, with name, folder and when you last used them. Pick one and it's resumed where it left off (`claude --resume`, in its own folder). Type to filter.
+- **Survives reboots.** `cc` remembers which sessions were open. If it starts empty (after a reboot, or after tmux was killed), it asks whether to reopen them. Say no and they stay at the top of the `u` list. A session that's already running somewhere is never started twice.
 - **Picks up forgotten sessions.** On start, Claude panes left running in *detached* tmux sessions are moved in. Panes where Claude has exited are left alone.
 - **Cleans up after itself.** When Claude exits, its pane closes and the stage shows the next waiting session (or the most recently active one).
 
@@ -68,25 +70,43 @@ The plugin only affects Claude sessions started after you install it.
 Open a terminal and type `cc`. Run it again from any terminal and it reattaches
 to the same window.
 
-| Where | Key | Does |
-| --- | --- | --- |
-| sidebar | `j` / `k`, arrows, mouse | move |
-| sidebar | `Enter`, click | open the session on the stage |
-| sidebar | `z` | open it full screen (sidebar hidden) |
-| sidebar | `r` | rename |
-| sidebar | `n` | new session |
-| sidebar | `x` | kill (asks first) |
-| anywhere in `cc` | `Alt+0` | focus the sidebar |
-| anywhere in `cc` | `Alt+1` … `Alt+9` | open session N |
-| anywhere in `cc` | ``Alt+` `` | back to the previous session |
-| anywhere in `cc` | `Alt+w` | next session waiting for you |
-| anywhere in `cc` | `Alt+z` | full screen on/off for the session on stage |
+The keys are laid out for a small split keyboard (a Corne or similar). Every action
+is one press on the base layer: home row, thumbs and a few letters. There are no
+chords, counts, number-row keys or F-keys. Arrows work too, if you have them on a layer.
+`?` shows every key.
 
-In full screen, `Alt+1`…`9`, ``Alt+` `` and `Alt+w` keep you full screen; `Alt+0`
-brings the sidebar back. The `Alt` keys only apply inside the `cc` session. In any other tmux session
-they behave as before. In Ghostty, add `macos-option-as-alt = left` to your
-config. Left Option then works as `Alt`, and right Option still types `€`, `@`
-and the rest.
+| Key | Does |
+| --- | --- |
+| `j` / `k`, arrows, mouse | move |
+| `Shift+J` / `Shift+K` (or `Shift`+arrows) | move the session down / up the list. The order sticks: `Alt+1`…`9` follow it, and it survives restarts |
+| `Space`, `Enter`, click | open the session on the stage |
+| `f` | open it full screen (sidebar hidden) |
+| `Tab` / `Shift+Tab` | next / previous session waiting for you |
+| `b` | back to the previous session |
+| `n` | new session |
+| `u` | recover a closed session |
+| `r` | rename |
+| `x` | close (asks; only `y` confirms, so a stray `Enter` can't) |
+| `/` | find by name or folder as you type. `Enter` keeps it, `Esc` undoes it |
+| `?` | help |
+
+Anywhere in `cc`, one modifier (`Alt`) plus a thumb or home-row key:
+
+| Key | Does |
+| --- | --- |
+| `Alt+Space` | sidebar ⇄ stage |
+| `Alt+Tab` | next session waiting for you |
+| `Alt+.` / `Alt+,` | next / previous session on the stage |
+| `Alt+z` | full screen on/off for the session on stage |
+| `Alt+u` | recover a closed session |
+| `Alt+1` … `Alt+9` | open session N (if numbers are on a layer you use) |
+
+These skip the `Alt` keys Claude's own prompt uses (`Alt+b`/`Alt+f`/`Alt+d` word moves,
+`Alt+Enter` newline). In full screen, `Alt+Tab`, `Alt+.`/`Alt+,` and `Alt+1`…`9` keep you
+full screen, and `Alt+Space` brings the sidebar back. The `Alt` keys only apply inside the `cc`
+session. In any other tmux session they behave as before. In Ghostty, add
+`macos-option-as-alt = left` to your config. Left Option then works as `Alt`, and right
+Option still types `€`, `@` and the rest.
 
 ## How it works
 
@@ -124,18 +144,18 @@ Set these as environment variables before running `cc`:
 
 ## Limits
 
-- Only live sessions are listed. After a reboot, `cc` starts empty; use `claude --resume` to bring sessions back.
+- Only live sessions are listed. Closed ones are behind `u`.
 - Claude sessions running in plain terminal windows (outside tmux) aren't shown.
 - A rename from the sidebar waits until that session is idle with an empty prompt box, so it never types over a draft.
 
 ## Develop
 
 ```sh
-uv run pytest           # cost math, status logic, prompt-box detection
+uv run pytest           # cost math, status logic, prompt-box detection, recovery
 uv run cc-ctl status    # what the sidebar sees, as text
 ```
 
 Layout: [`cc_sidebar/app.py`](cc_sidebar/app.py) is the sidebar,
 [`core.py`](cc_sidebar/core.py) the tmux moves, [`sessions.py`](cc_sidebar/sessions.py)
-discovery and status, [`cost.py`](cc_sidebar/cost.py) spend, [`ctl.py`](cc_sidebar/ctl.py)
+discovery and status, [`recover.py`](cc_sidebar/recover.py) closed sessions and the last open set, [`keys.py`](cc_sidebar/keys.py) the sidebar keymap, [`cost.py`](cc_sidebar/cost.py) spend, [`ctl.py`](cc_sidebar/ctl.py)
 the CLI, [`bin/cc-start`](bin/cc-start) the launcher, and [`plugin/`](plugin) the Claude Code hooks.

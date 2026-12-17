@@ -30,14 +30,21 @@ configure() {
   tmux set-hook -t "$S" pane-exited "run-shell -b '$CTLX refill'"
 
   # Keys, only inside the cc session; everywhere else they pass through.
+  # Laid out for a small split keyboard: one modifier (Alt) plus thumb or home-row keys.
+  # Avoids the Alt keys Claude's prompt uses (Alt+b/f/d word moves, Alt+Enter newline, Alt+p/t).
   local only="#{==:#{session_name},$S}"
-  tmux bind -n M-0 if -F "$only" "run-shell -b '$CTLX sidebar'" "send-keys M-0"
+  # Older versions bound these; drop them so they reach the app again.
+  for k in M-0 M-h M-j M-k M-l M-o 'M-`' M-w; do tmux unbind -n "$k" 2>/dev/null || true; done
+  tmux bind -n M-Space if -F "$only" "run-shell -b '$CTLX toggle #{pane_id}'" "send-keys M-Space"
+  tmux bind -n M-Tab   if -F "$only" "run-shell -b '$CTLX next-waiting'" "send-keys M-Tab"
+  tmux bind -n M-.     if -F "$only" "run-shell -b '$CTLX cycle 1'" "send-keys M-."
+  tmux bind -n M-,     if -F "$only" "run-shell -b '$CTLX cycle -1'" "send-keys M-,"
+  tmux bind -n M-z     if -F "$only" "run-shell -b '$CTLX zoom'" "send-keys M-z"
+  tmux bind -n M-u     if -F "$only" \
+    "display-popup -E -w 80% -h 70% -T ' recover a Claude session ' '$CTLX recover-popup'" "send-keys M-u"
   for n in 1 2 3 4 5 6 7 8 9; do
     tmux bind -n "M-$n" if -F "$only" "run-shell -b '$CTLX goto $n'" "send-keys M-$n"
   done
-  tmux bind -n 'M-`' if -F "$only" "run-shell -b '$CTLX back'" 'send-keys M-`'
-  tmux bind -n M-w if -F "$only" "run-shell -b '$CTLX next-waiting'" "send-keys M-w"
-  tmux bind -n M-z if -F "$only" "run-shell -b '$CTLX zoom'" "send-keys M-z"
 }
 
 if ! tmux has-session -t "=$S" 2>/dev/null; then

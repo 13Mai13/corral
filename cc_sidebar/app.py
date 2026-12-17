@@ -8,13 +8,13 @@ from rich.text import Text
 from textual import events, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import core, paths, store
+from . import core, keys, paths, recover, store
 from .cost import CostTracker
-from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, ago
+from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, ago, read_claude_sessions
 
 ICONS = {WORKING: "🟢", PERMISSION: "🟡", WAITING: "🟡", IDLE: "⚪"}
 ROW_HEIGHT = 2
@@ -45,6 +45,7 @@ class Rows(Static):
         self.cursor = 0
         self.stage_id: str | None = None
         self.costs: dict[str, float] = {}
+        self.search = ""
 
     def set_data(self, sessions: list[Session], stage_id: str | None,
                  costs: dict[str, float]) -> None:
@@ -61,16 +62,40 @@ class Rows(Static):
     def current(self) -> Session | None:
         return self.sessions[self.cursor] if 0 <= self.cursor < len(self.sessions) else None
 
-    def move(self, d: int) -> None:
+    def move(self, d: int, wrap: bool = True) -> None:
         if self.sessions:
-            self.cursor = (self.cursor + d) % len(self.sessions)
+            n = len(self.sessions)
+            self.cursor = (self.cursor + d) % n if wrap else max(0, min(self.cursor + d, n - 1))
             self.refresh()
+
+    def set_cursor(self, i: int) -> None:
+        if self.sessions:
+            self.cursor = max(0, min(i, len(self.sessions) - 1))
+            self.refresh()
+
+    @property
+    def page(self) -> int:
+        """How many rows fit on screen."""
+        return max(self.size.height // ROW_HEIGHT, 1)
+
+    def is_match(self, s: Session) -> bool:
+        return keys.matches(self.search, s.display_name, os.path.basename(s.cwd))
+
+    def find(self, step: int, start: int | None = None) -> int | None:
+        """Index of the next row matching the search, wrapping."""
+        n = len(self.sessions)
+        start = self.cursor if start is None else start
+        for k in range(1, n + 1):
+            i = (start + k * step) % n
+            if self.is_match(self.sessions[i]):
+                return i
+        return None
 
     def render(self) -> Text:
         w = max(self.size.width, 10)
         out = Text()
         if not self.sessions:
-            out.append("\n  No sessions yet.\n  Press n to start one.\n", style="grey62")
+            out.append("\n  No sessions yet.\n  n  start one\n  u  recover a closed one\n", style="grey62")
             return out
         now = time.time()
         for i, s in enumerate(self.sessions):
@@ -82,7 +107,10 @@ class Rows(Static):
             l1.append("▶" if on_stage else " ", style="bold cyan")
             l1.append(f"{i + 1:>2} ", style="grey62")
             l1.append(ICONS.get(s.state, "⚪") + " ")
-            l1.append(s.display_name[: max(w - 7, 3)], style=name_style)
+            name = s.display_name[: max(w - 7, 3)]
+            if self.search and self.is_match(s):
+                name_style = (name_style + " underline").strip()
+            l1.append(name, style=name_style)
             l1.pad_right(w - l1.cell_len)
             l1.truncate(w)
             l2 = Text(style=row_style)
@@ -144,24 +172,98 @@ class Prompt(ModalScreen[str | None]):
 class Confirm(ModalScreen[bool]):
     DEFAULT_CSS = """
     Confirm { align: center middle; }
-    Confirm > Vertical { width: 90%; height: auto; border: round red; padding: 0 1; background: $surface; }
+    Confirm > Vertical { width: 100%; height: auto; border: round $accent; padding: 0 1; background: $surface; }
+    Confirm.danger > Vertical { border: round red; }
     """
-    BINDINGS = [Binding("y", "yes", show=False), Binding("n,escape", "no", show=False)]
+    BINDINGS = [Binding("y", "yes", show=False), Binding("enter,space", "soft_yes", show=False),
+                Binding("n,escape", "no", show=False)]
 
-    def __init__(self, text: str) -> None:
-        super().__init__()
-        self.text = text
+    def __init__(self, text: str, yes: str = "kill", no: str = "cancel", danger: bool = True) -> None:
+        super().__init__(classes="danger" if danger else "")
+        self.text, self.yes_label, self.no_label, self.danger = text, yes, no, danger
+
+    def action_soft_yes(self) -> None:
+        """Enter / Space confirm only harmless questions; closing a session needs `y`."""
+        if not self.danger:
+            self.dismiss(True)
 
     def compose(self) -> ComposeResult:
         with Vertical():
             yield Label(self.text)
-            yield Label("[b]y[/b] kill   [b]n[/b] cancel")
+            yield Label(f"[b]y[/b] {self.yes_label}   [b]n[/b] {self.no_label}")
 
     def action_yes(self) -> None:
         self.dismiss(True)
 
     def action_no(self) -> None:
         self.dismiss(False)
+
+
+HELP = """\
+[b]Sidebar[/b]
+ j k ↑ ↓    move
+ J K        move session down/up
+ Space ⏎    open on stage
+ f          open full screen
+ Tab        next waiting
+ ⇧Tab       previous waiting
+ b          back to previous
+ n          new session
+ u          recover closed
+ r          rename
+ x          close (asks)
+ /          find
+ Esc        clear find
+ ?          this help
+
+[b]Anywhere in cc[/b]
+ ⌥Space     sidebar ⇄ stage
+ ⌥Tab       next waiting
+ ⌥. ⌥,      next / prev session
+ ⌥z         full screen on/off
+ ⌥u         recover closed
+ ⌥1…9       session N
+
+[dim]j/k scroll · any key closes[/dim]"""
+
+
+class Help(ModalScreen[None]):
+    DEFAULT_CSS = """
+    Help { align: center middle; }
+    Help > VerticalScroll { width: 100%; height: 100%; border: round $accent; padding: 0 1; background: $surface; }
+    """
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll():
+            yield Static(HELP)
+
+    def on_key(self, event: events.Key) -> None:
+        event.stop()
+        if event.key in ("j", "down"):
+            self.query_one(VerticalScroll).scroll_relative(y=1)
+        elif event.key in ("k", "up"):
+            self.query_one(VerticalScroll).scroll_relative(y=-1)
+        else:
+            self.dismiss(None)
+
+
+class FindLine(Input):
+    """The `/` line at the bottom: filters as you type."""
+
+    BINDINGS = [Binding("escape", "cancel", show=False),
+                Binding("ctrl+c", "cancel", show=False)]
+
+    def __init__(self) -> None:
+        super().__init__(id="findline")
+
+    def action_cancel(self) -> None:
+        self.app.close_find(cancelled=True)
+
+    def on_key(self, event: events.Key) -> None:
+        if event.key == "backspace" and not self.value:  # backspace on empty leaves
+            event.stop()
+            event.prevent_default()
+            self.app.close_find(cancelled=True)
 
 
 class Sidebar(App):
@@ -171,35 +273,44 @@ class Sidebar(App):
     #rows { height: 1fr; }
     #legend { height: 1; padding: 0 1; }
     #hint { height: 2; color: $text-muted; padding: 0 1; }
+    #findrow { height: 1; display: none; }
+    #findrow.active { display: block; }
+    #findprefix { width: 1; color: $accent; }
+    #findline { border: none; height: 1; padding: 0; background: $background; width: 1fr; }
     """
-    BINDINGS = [
-        Binding("j,down", "move(1)", show=False),
-        Binding("k,up", "move(-1)", show=False),
-        Binding("enter", "open", show=False),
-        Binding("z", "open_full", show=False),
-        Binding("r", "rename", show=False),
-        Binding("n", "new", show=False),
-        Binding("x", "kill", show=False),
-    ]
+    ENABLE_COMMAND_PALETTE = False
+    AUTO_FOCUS = None
+    HINT = "␣ open  f full  n new  u recover\nr rename  x close  /find  ?help"
 
     def __init__(self) -> None:
         super().__init__()
         self.tracker = CostTracker(paths.PROJECTS_DIR)
         self.ever_claude: set[str] = set()
         self.world: core.World | None = None
+        self.gone_since: dict[str, float] = {}
+        self.search_origin = 0
+        self.last_search = ""
+        self.msg_timer = None
 
     def compose(self) -> ComposeResult:
         yield Static(id="header")
         yield Rows()
         yield Static(Text.assemble(("🟢 working ", "grey70"), ("🟡 needs you ", "grey70"),
                                    ("⚪ idle", "grey70")), id="legend")
-        yield Static("⏎ open   z full screen  r rename\nn new    x kill   Alt+0 back here", id="hint")
+        yield Static(self.HINT, id="hint")
+        with Horizontal(id="findrow"):
+            yield Static("/", id="findprefix")
+            yield FindLine()
 
     def on_mount(self) -> None:
         w = core.snapshot()
         if core.adopt(w):
             time.sleep(0.2)
+            w = core.snapshot()
+        offer = self._remember_last_open(w)
         self.tick()
+        if offer and not w.sessions:
+            self._offer_restore(offer)
         self.set_interval(1.0, self.tick)
         self.set_interval(10.0, self.refresh_cost)
         self.refresh_cost()
@@ -214,6 +325,7 @@ class Sidebar(App):
             core.refill(w)
             w = core.snapshot()
         self._mark_seen(w)
+        self._record_open(w)
         core.apply_renames(w)
         st = w.stage
         stage_s = w.by_pane(st.id) if st else None
@@ -241,6 +353,40 @@ class Sidebar(App):
                 seen[stage_s.session_id] = now
             ui["seen"] = seen
         w.ui = store.load()
+
+    # ---- recovery -------------------------------------------------------------------
+
+    def _remember_last_open(self, w: core.World) -> list[dict]:
+        """Keep what was open when cc last went away (a reboot, a killed tmux), for `u`
+        and for the offer on start. Returns the entries that can be brought back."""
+        live = {s.session_id for s in read_claude_sessions()}  # anywhere, not just tmux
+        offer = recover.restorable(w.ui.get("open", []), live)
+        if offer:
+            with store.update() as ui:
+                ui["last_open"] = offer
+        return offer
+
+    def _record_open(self, w: core.World) -> None:
+        now = time.time()
+        entries = recover.next_open(w.ui.get("open", []), recover.open_entries(w.sessions),
+                                    self.gone_since, now)
+        if entries != w.ui.get("open"):
+            with store.update() as ui:
+                ui["open"] = entries
+            w.ui["open"] = entries
+
+    def _offer_restore(self, entries: list[dict]) -> None:
+        names = "\n".join(f" • {e.get('name') or os.path.basename(e['cwd'])}" for e in entries[:12])
+        more = f"\n   … and {len(entries) - 12} more" if len(entries) > 12 else ""
+
+        def done(yes: bool | None) -> None:
+            if yes:
+                n = core.restore(entries)
+                self.flash(f"brought back {n} session{'s' * (n != 1)}")
+                self.tick()
+
+        self.push_screen(Confirm(f"Reopen what you had\nopen last time?\n{names}{more}\n",
+                                 yes="yes", no="no (u later)", danger=False), done)
 
     @work(thread=True, exclusive=True)
     def refresh_cost(self) -> None:
@@ -272,25 +418,161 @@ class Sidebar(App):
         with store.update() as ui:
             ui["notified"] = {day: sorted(done | set(due))}
 
+    # ---- keys -----------------------------------------------------------------------
+
+    def on_key(self, event: events.Key) -> None:
+        if len(self.screen_stack) > 1 or isinstance(self.focused, Input):
+            return
+        ch = event.character
+        key = ch if ch and len(ch) == 1 and ch.isprintable() and ch != " " else event.key
+        action = keys.action_for(key)
+        if action is None:
+            return
+        event.stop()
+        event.prevent_default()
+        getattr(self, f"do_{action}")()
+
+    def flash(self, text: str, timeout: float | None = 3.0, style: str = "") -> None:
+        """Show a message in the hint area for a few seconds."""
+        if self.msg_timer:
+            self.msg_timer.stop()
+            self.msg_timer = None
+        self.query_one("#hint", Static).update(Text(text, style=style))
+        if timeout:
+            self.msg_timer = self.set_timer(timeout, self._clear_flash)
+
+    def _clear_flash(self) -> None:
+        self.msg_timer = None
+        self.query_one("#hint", Static).update(self.HINT)
+
+    @property
+    def rows(self) -> Rows:
+        return self.query_one(Rows)
+
+    def do_down(self) -> None:
+        self.rows.move(1)
+
+    def do_up(self) -> None:
+        self.rows.move(-1)
+
+    def do_move_down(self) -> None:
+        self._move_session(1)
+
+    def do_move_up(self) -> None:
+        self._move_session(-1)
+
+    def _move_session(self, step: int) -> None:
+        s = self.rows.current
+        if s and self.world:
+            core.move_session(self.world, s.session_id, step)
+            self.tick()  # the cursor follows the session
+
+    def do_open(self) -> None:
+        self.action_open()
+
+    def do_open_full(self) -> None:
+        self.action_open_full()
+
+    def do_back(self) -> None:
+        if self.world:
+            core.back(self.world)
+            self.tick()
+            self._cursor_to_stage()
+
+    def do_next_waiting(self) -> None:
+        self._jump_waiting(1)
+
+    def do_prev_waiting(self) -> None:
+        self._jump_waiting(-1)
+
+    def _jump_waiting(self, step: int) -> None:
+        rows = self.rows
+        n = len(rows.sessions)
+        for k in range(1, n + 1):
+            i = (rows.cursor + k * step) % n
+            if rows.sessions[i].needs_you:
+                rows.set_cursor(i)
+                return
+        self.flash("nothing is waiting for you")
+
+    def _cursor_to_stage(self) -> None:
+        ids = [s.pane_id for s in self.rows.sessions]
+        if self.rows.stage_id in ids:
+            self.rows.set_cursor(ids.index(self.rows.stage_id))
+
+    def do_new(self) -> None:
+        core.open_popup("new Claude session", "new-popup")
+
+    def do_recover(self) -> None:
+        core.open_popup("recover a Claude session", "recover-popup")
+
+    def do_rename(self) -> None:
+        self.action_rename()
+
+    def do_kill(self) -> None:
+        self.action_kill()
+
+    def do_help(self) -> None:
+        self.push_screen(Help())
+
+    def do_cancel(self) -> None:
+        if self.rows.search:
+            self.rows.search = ""
+            self.rows.refresh()
+        self._clear_flash()
+
+    # ---- find -----------------------------------------------------------------------
+
+    def do_search(self) -> None:
+        self.search_origin = self.rows.cursor
+        self.last_search = self.rows.search
+        line = self.query_one(FindLine)
+        line.value = ""
+        self.query_one("#findrow").add_class("active")
+        self.query_one("#hint").display = False
+        line.focus()
+
+    def close_find(self, cancelled: bool = False) -> None:
+        if cancelled:
+            self.rows.search = self.last_search
+            self.rows.set_cursor(self.search_origin)
+        self.query_one("#findrow").remove_class("active")
+        self.query_one("#hint").display = True
+        self.set_focus(None)
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if not isinstance(event.input, FindLine):
+            return
+        rows = self.rows
+        rows.search = event.value
+        if event.value:
+            i = rows.find(1, start=self.search_origin - 1)
+            rows.set_cursor(i if i is not None else self.search_origin)
+        rows.refresh()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        if not isinstance(event.input, FindLine):
+            return
+        self.close_find()
+        if event.value and self.rows.find(1, start=self.rows.cursor - 1) is None:
+            self.flash(f"no session matches “{event.value}”", style="red")
+
     # ---- actions --------------------------------------------------------------------
 
-    def action_move(self, d: int) -> None:
-        self.query_one(Rows).move(d)
-
     def action_open(self) -> None:
-        s = self.query_one(Rows).current
+        s = self.rows.current
         if s and self.world:
             core.goto(self.world, s.pane_id)
             self.tick()
 
     def action_open_full(self) -> None:
-        s = self.query_one(Rows).current
+        s = self.rows.current
         if s and self.world:
             core.goto(self.world, s.pane_id)
             core.zoom(core.snapshot(), on=True)
 
     def action_rename(self) -> None:
-        s = self.query_one(Rows).current
+        s = self.rows.current
         if not s:
             return
         pane_id = s.pane_id
@@ -302,13 +584,8 @@ class Sidebar(App):
 
         self.push_screen(Prompt("Rename session", s.display_name), done)
 
-    def action_new(self) -> None:
-        subprocess.Popen(["tmux", "display-popup", "-E", "-w", "80%", "-h", "70%",
-                          "-T", " new Claude session ", *core.ctl_cmd("new-popup")],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
     def action_kill(self) -> None:
-        s = self.query_one(Rows).current
+        s = self.rows.current
         if not s:
             return
         pane_id = s.pane_id
@@ -318,7 +595,7 @@ class Sidebar(App):
                 core.kill(pane_id)
                 self.tick()
 
-        self.push_screen(Confirm(f"Kill “{s.display_name}”?"), done)
+        self.push_screen(Confirm(f"Close “{s.display_name}”?\nu brings it back.\n", yes="close"), done)
 
 
 def main() -> None:

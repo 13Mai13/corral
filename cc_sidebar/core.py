@@ -13,7 +13,8 @@ from pathlib import Path
 
 from . import paths, store, tmux
 from .sessions import (PERMISSION, SHELLS, Session, attach_panes, attach_transcripts,
-                       derive_state, input_is_empty, read_claude_sessions, read_event)
+                       derive_state, input_is_empty, moved, ordered, read_claude_sessions,
+                       read_event)
 from .tmux import Pane
 
 CC = paths.TMUX_SESSION
@@ -55,7 +56,7 @@ def snapshot() -> World:
         s.state = derive_state(s.status, s.status_updated_at, read_event(s.session_id), seen)
         s.pending_name = ui["renames"].get(s.pane.id)
         (inside if s.pane.session == CC else outside).append(s)
-    inside.sort(key=lambda s: (s.started_at, s.pid))
+    inside = ordered(inside, ui.get("order", []))
     attach_transcripts(inside)
     return World(panes=panes, sessions=inside, outside=outside, ui=ui)
 
@@ -94,6 +95,15 @@ def set_stage_title(name: str) -> None:
     tmux.run("set-option", "-t", CC, "@cc_stage", name)
 
 
+def move_session(world: World, session_id: str, step: int) -> None:
+    """Move a session up (step=-1) or down (step=1) in the list. The order is saved, so
+    Alt+1…9 follow it and it survives restarts (resumed sessions keep their id)."""
+    ids = moved([s.session_id for s in world.sessions], session_id, step)
+    with store.update() as ui:
+        ui["order"] = ids
+    world.ui["order"] = ids
+
+
 def goto_index(world: World, n: int) -> None:
     if 1 <= n <= len(world.sessions):
         goto(world, world.sessions[n - 1].pane_id)
@@ -105,15 +115,40 @@ def back(world: World) -> None:
         goto(world, prev)
 
 
-def next_waiting(world: World) -> None:
+def _stage_index(world: World) -> int:
+    st = world.stage
+    return next((i for i, s in enumerate(world.sessions) if st and s.pane_id == st.id), -1)
+
+
+def next_waiting(world: World, step: int = 1) -> None:
     st = world.stage
     order = world.sessions
-    cur = next((i for i, s in enumerate(order) if st and s.pane_id == st.id), -1)
+    cur = _stage_index(world)
+    if cur < 0 and step < 0:
+        cur = len(order)
     for k in range(1, len(order) + 1):
-        s = order[(cur + k) % len(order)]
+        s = order[(cur + k * step) % len(order)]
         if s.needs_you and (not st or s.pane_id != st.id):
             goto(world, s.pane_id)
             return
+
+
+def cycle(world: World, step: int) -> None:
+    """Put the next (step=1) or previous (step=-1) session on the stage, wrapping."""
+    order = world.sessions
+    if not order:
+        return
+    cur = _stage_index(world)
+    if cur < 0:
+        cur = -1 if step > 0 else 0
+    goto(world, order[(cur + step) % len(order)].pane_id)
+
+
+def focus_stage(world: World) -> None:
+    st = world.stage
+    if st:
+        tmux.run("select-window", "-t", st.window)
+        tmux.run("select-pane", "-t", st.id)
 
 
 def is_zoomed(window: str) -> bool:
@@ -140,6 +175,23 @@ def focus_sidebar(world: World) -> None:
         if is_zoomed(sb.window):
             tmux.run("resize-pane", "-Z", "-t", sb.window)
         tmux.run("select-pane", "-t", sb.id)
+
+
+def toggle_focus(world: World, active: str = "") -> None:
+    """Sidebar ⇄ stage: from the sidebar go to the stage, from anywhere else to the sidebar."""
+    active = active or tmux.run("display-message", "-p", "#{pane_id}").strip()
+    sb = world.sidebar
+    if sb and active == sb.id:
+        focus_stage(world)
+    else:
+        focus_sidebar(world)
+
+
+def open_popup(title: str, *ctl_args: str) -> None:
+    import subprocess
+    subprocess.Popen(["tmux", "display-popup", "-E", "-w", "80%", "-h", "70%",
+                      "-T", f" {title} ", *ctl_cmd(*ctl_args)],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def refill(world: World) -> None:
@@ -203,19 +255,43 @@ def kill(pane_id: str) -> None:
     tmux.run("kill-pane", "-t", pane_id)
 
 
-def new_session(directory: str, name: str = "") -> str:
+def new_session(directory: str, name: str = "", resume: str = "", show: bool = True) -> str:
+    """Start Claude in a hidden window (or continue session `resume`), then put it on stage."""
     shell = os.environ.get("SHELL", "/bin/zsh")
     args = ["new-window", "-d", "-t", f"{CC}:", "-c", directory, "-P", "-F", "#{pane_id}"]
-    if name:
-        args += ["-e", f"CC_SESSION_NAME={name}"]
     for k, v in os.environ.items():
         if k.startswith("CC_SIDEBAR_"):
             args += ["-e", f"{k}={v}"]
-    args += [shell, "-lc", 'exec claude ${CC_SESSION_NAME:+-n "$CC_SESSION_NAME"}']
+    # Claude's flags go in as real arguments ("$@"), so no shell has to split or quote them.
+    flags = (["--resume", resume] if resume else []) + (["-n", name] if name else [])
+    args += [shell, "-lc", 'exec claude "$@"', "claude", *flags]
     pane = tmux.run(*args).strip()
-    if pane:
+    if pane and show:
         goto(snapshot(), pane)
     return pane
+
+
+def resume(session_id: str, directory: str, show: bool = True) -> str:
+    """Continue a closed session where it left off (same id, same directory).
+
+    A session that is already running is never started twice: two Claudes writing one
+    transcript would garble it. If it runs inside `cc` it is put on stage instead."""
+    if any(s.session_id == session_id for s in read_claude_sessions()):
+        w = snapshot()
+        s = next((s for s in w.sessions if s.session_id == session_id), None)
+        if s and show:
+            goto(w, s.pane_id)
+        return s.pane_id if s else ""
+    return new_session(directory, resume=session_id, show=show)
+
+
+def restore(entries: list[dict]) -> int:
+    """Resume a batch of sessions; the first one goes on stage."""
+    n = 0
+    for e in entries:
+        if resume(e["id"], e["cwd"], show=n == 0):
+            n += 1
+    return n
 
 
 # ---- names --------------------------------------------------------------------------

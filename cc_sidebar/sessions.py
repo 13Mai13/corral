@@ -235,6 +235,22 @@ def attach_transcripts(sessions: list[Session]) -> None:
         s.last_active = max(s.last_active, last)
 
 
+def ordered(sessions: list[Session], order: list[str]) -> list[Session]:
+    """Sessions in the order you arranged them; ones you never moved follow, oldest first."""
+    rank = {sid: i for i, sid in enumerate(order or [])}
+    return sorted(sessions, key=lambda s: (rank.get(s.session_id, len(rank)), s.started_at, s.pid))
+
+
+def moved(ids: list[str], sid: str, step: int) -> list[str]:
+    """`ids` with `sid` moved `step` places (clamped at the ends)."""
+    if sid not in ids:
+        return list(ids)
+    out = [i for i in ids if i != sid]
+    pos = max(0, min(ids.index(sid) + step, len(out)))
+    out.insert(pos, sid)
+    return out
+
+
 def ago(ts: float, now: float) -> str:
     d = max(now - ts, 0)
     if d < 60:
