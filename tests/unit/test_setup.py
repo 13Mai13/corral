@@ -33,6 +33,7 @@ GOOD = {"tmux -V": (0, "tmux 3.6a"), "claude --version": (0, "2.1 (Claude Code)"
 
 def test_offers_brew_for_missing_tools(tmp_path, monkeypatch):
     monkeypatch.setattr(setup, "MARKER", tmp_path / "setup-done")
+    monkeypatch.delenv("CORRAL_GH_POLL")  # GitHub features on, so gh is offered too
     m = Machine(tmp_path, programs={"brew", "claude"}, outputs=GOOD)
     w, said = wizard(m, answers=["y"])
     w.run()

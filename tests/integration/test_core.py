@@ -1,0 +1,203 @@
+"""core against a real tmux server: discovery, the stage, moving between sessions."""
+
+import time
+
+import pytest
+
+from corral import core, store
+
+pytestmark = pytest.mark.integration
+
+
+def test_an_agent_running_in_corral_is_listed_with_its_name_and_folder(corral, agents, project):
+    folder = project("billing-api")
+    agents.start("api rate limiter", cwd=folder)
+    assert [(s.display_name, s.cwd) for s in core.snapshot().sessions] == [("api rate limiter", str(folder))]
+
+
+def test_opening_a_session_puts_it_on_the_stage(corral, agents, project):
+    a = agents.start("first", cwd=project("a"))
+    b = agents.start("second", cwd=project("b"))
+    core.goto(core.snapshot(), b.pane)
+    assert core.snapshot().stage.id == b.pane
+    core.goto(core.snapshot(), a.pane)
+    assert core.snapshot().stage.id == a.pane
+
+
+def test_back_returns_to_the_previous_session(corral, agents, project):
+    a = agents.start("first", cwd=project("a"))
+    b = agents.start("second", cwd=project("b"))
+    core.goto(core.snapshot(), a.pane)
+    core.goto(core.snapshot(), b.pane)
+    core.back(core.snapshot())
+    assert core.snapshot().stage.id == a.pane
+
+
+def test_next_and_previous_session_wrap_around(corral, agents, project):
+    a = agents.start("first", cwd=project("a"))
+    agents.start("second", cwd=project("b"))
+    c = agents.start("third", cwd=project("c"))
+    core.goto(core.snapshot(), c.pane)
+    core.cycle(core.snapshot(), 1)
+    assert core.snapshot().stage.id == a.pane
+    core.cycle(core.snapshot(), -1)
+    assert core.snapshot().stage.id == c.pane
+
+
+def names(world):
+    return [s.display_name for s in world.sessions]
+
+
+def test_moving_a_session_changes_the_order_and_the_order_sticks(corral, agents, project):
+    agents.start("first", cwd=project("a"))
+    second = agents.start("second", cwd=project("b"))
+    agents.start("third", cwd=project("c"))
+    w = core.snapshot()
+    core.move_session(w, second.session_id, -1)
+    assert names(core.snapshot()) == ["second", "first", "third"]
+
+
+def test_open_session_n_follows_the_arranged_order(corral, agents, project):
+    agents.start("first", cwd=project("a"))
+    second = agents.start("second", cwd=project("b"))
+    core.move_session(core.snapshot(), second.session_id, -1)
+    core.goto_index(core.snapshot(), 1)
+    assert core.snapshot().stage.id == second.pane
+
+
+def test_agents_left_in_a_detached_tmux_session_are_adopted(corral, agents, project, monkeypatch, tmux):
+    monkeypatch.delenv("CORRAL_NO_ADOPT")
+    tmux("new-session", "-d", "-s", "forgotten", "sleep 3600")
+    agents.start("left behind", cwd=project("a"), session="forgotten")
+    assert names(core.snapshot()) == []
+    assert core.adopt(core.snapshot()) == 1
+    assert names(core.snapshot()) == ["left behind"]
+
+
+def test_a_new_session_runs_the_agent_in_its_folder_and_goes_on_stage(
+    corral, project, fake_agent_cmd, wait_for
+):
+    folder = project("blog")
+    pane = core.new_session(str(folder), name="blog draft")
+    wait_for(lambda: names(core.snapshot()) == ["blog draft"], what="the new session to register")
+    w = core.snapshot()
+    assert (w.sessions[0].cwd, w.stage.id) == (str(folder), pane)
+
+
+def test_resuming_a_closed_session_brings_it_back_with_the_same_id(corral, project, fake_agent_cmd, wait_for):
+    core.resume("1111-closed", str(project("api")))
+    wait_for(lambda: core.snapshot().sessions, what="the resumed session")
+    assert [s.session_id for s in core.snapshot().sessions] == ["1111-closed"]
+
+
+def test_resuming_a_running_session_shows_it_instead_of_starting_a_copy(
+    corral, agents, project, fake_agent_cmd
+):
+    running = agents.start("busy one", cwd=project("api"))
+    other = agents.start("other", cwd=project("web"))
+    core.goto(core.snapshot(), other.pane)
+    core.resume(running.session_id, str(project("api")))
+    w = core.snapshot()
+    assert (len(w.sessions), w.stage.id) == (2, running.pane)
+
+
+def test_an_empty_stage_gets_the_most_recently_active_session(corral, agents, project):
+    agents.start("older", cwd=project("a"))
+    newer = agents.start("newer", cwd=project("b"))
+    core.refill(core.snapshot())
+    assert core.snapshot().stage.id == newer.pane
+
+
+def test_with_no_sessions_the_stage_shows_the_placeholder(corral):
+    core.refill(core.snapshot())
+    assert core.snapshot().stage.role == "placeholder"
+
+
+def test_when_an_agent_exits_its_leftover_shell_pane_closes(corral, agents, project, tmux):
+    agent = agents.start("done soon", cwd=project("a"), shell_after=True)
+    seen = {agent.pane}  # corral remembers which panes ever ran an agent
+    agents.stop(agent)
+    core.cleanup(core.snapshot(), seen)
+    assert agent.pane not in tmux("list-panes", "-a", "-F", "#{pane_id}").split()
+
+
+def test_a_shell_that_never_ran_an_agent_is_left_alone(corral, tmux):
+    shell = tmux("new-window", "-d", "-t", "corral:", "-P", "-F", "#{pane_id}", "sh")
+    core.cleanup(core.snapshot(), set())
+    assert shell in tmux("list-panes", "-a", "-F", "#{pane_id}").split()
+
+
+def test_restore_brings_back_every_session_in_order_with_the_first_on_stage(
+    corral, project, fake_agent_cmd, wait_for
+):
+    last_time = [{"id": "s-api", "cwd": str(project("api"))}, {"id": "s-web", "cwd": str(project("web"))},
+                 {"id": "s-docs", "cwd": str(project("docs"))}]  # fmt: skip
+    assert core.restore(last_time) == 3
+    wait_for(lambda: len(core.snapshot().sessions) == 3, what="three restored sessions")
+    w = core.snapshot()
+    assert [s.session_id for s in w.sessions] == ["s-api", "s-web", "s-docs"]
+    assert w.stage.id == w.sessions[0].pane_id
+
+
+def state_of(agent):
+    return next(s.state for s in core.snapshot().sessions if s.pid == agent.pid)
+
+
+def test_an_agent_given_a_task_shows_as_working(corral, agents, project, wait_for):
+    agent = agents.start("worker", cwd=project("a"))
+    assert state_of(agent) == "idle"
+    agents.type(agent, "add a rate limiter")
+    wait_for(lambda: state_of(agent) == "working", what="the agent to start working")
+
+
+def test_an_agent_asking_permission_needs_you_and_next_waiting_jumps_to_it(corral, agents, project, wait_for):
+    calm = agents.start("calm", cwd=project("a"))
+    asking = agents.start("asking", cwd=project("b"))
+    core.goto(core.snapshot(), calm.pane)
+    agents.type(asking, "/ask Bash: rm -rf build")
+    wait_for(lambda: state_of(asking) == "permission", what="the permission request")
+    core.next_waiting(core.snapshot())
+    assert core.snapshot().stage.id == asking.pane
+
+
+def test_a_finished_task_you_have_not_seen_waits_for_you(corral, agents, project, wait_for):
+    agent = agents.start("worker", cwd=project("a"))
+    with store.update() as ui:  # what the sidebar records when a session first shows up
+        ui["seen"][agent.session_id] = time.time()
+    agents.type(agent, "write the tests")
+    wait_for(lambda: state_of(agent) == "working", what="work to start")
+    wait_for(lambda: state_of(agent) == "waiting", what="the finished task to wait for you")
+
+
+def test_renaming_a_session_renames_the_agent_once_its_prompt_is_empty(corral, agents, project, wait_for):
+    agent = agents.start("untitled", cwd=project("a"))
+    core.request_rename(agent.pane, "billing fix")
+    assert names(core.snapshot()) == ["billing fix"]  # shown at once, as pending
+
+    def applied():
+        core.apply_renames(core.snapshot())
+        return not core.snapshot().ui["renames"] and names(core.snapshot()) == ["billing fix"]
+
+    wait_for(applied, what="the rename to reach the agent")
+
+
+def test_a_rename_never_types_over_a_draft(corral, agents, project, tmux):
+    agent = agents.start("untitled", cwd=project("a"))
+    tmux("send-keys", "-t", agent.pane, "-l", "half-written prompt")  # typed, not sent
+    core.request_rename(agent.pane, "billing fix")
+    for _ in range(5):
+        core.apply_renames(core.snapshot())
+        time.sleep(0.1)
+    assert "half-written prompt" in tmux("capture-pane", "-p", "-t", agent.pane)
+    assert "/rename" not in tmux("capture-pane", "-p", "-t", agent.pane)
+    assert core.snapshot().ui["renames"] == {agent.pane: "billing fix"}  # still waiting
+
+
+def test_switching_sessions_keeps_full_screen(corral, agents, project):
+    a = agents.start("first", cwd=project("a"))
+    b = agents.start("second", cwd=project("b"))
+    core.goto(core.snapshot(), a.pane)
+    core.zoom(core.snapshot(), on=True)
+    core.goto(core.snapshot(), b.pane)
+    w = core.snapshot()
+    assert (w.stage.id, core.is_zoomed(w.sidebar.window)) == (b.pane, True)
