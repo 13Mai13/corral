@@ -23,10 +23,26 @@ def _empty() -> dict[str, Any]:
     }
 
 
+def _keep_broken(text: str) -> None:
+    """A state file that isn't valid JSON gets replaced on the next save; keep a copy first
+    (once per broken content) so nothing is lost silently."""
+    backup = UI_FILE.with_name("ui.json.broken")
+    try:
+        if not backup.exists() or backup.read_text() != text:
+            backup.write_text(text)
+    except OSError:
+        pass
+
+
 def load() -> dict[str, Any]:
     try:
-        data = json.loads(UI_FILE.read_text())
-    except (OSError, ValueError):
+        text = UI_FILE.read_text()
+    except OSError:
+        return _empty()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        _keep_broken(text)
         return _empty()
     base = _empty()
     base.update(data if isinstance(data, dict) else {})

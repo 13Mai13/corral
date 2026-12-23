@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from . import paths
+from . import friendly, paths
 
 
 def _exe(name: str) -> str:
@@ -90,6 +90,25 @@ def _migrate_state() -> None:
         shutil.copy2(old, new)
 
 
+def _preflight() -> bool:
+    """The few checks corral can't start without (fast ones only; `corral doctor` does the rest).
+    Problems are printed with their fix instead of failing later with a traceback."""
+    from . import doctor
+
+    p = doctor.Probe()
+    checks = [doctor.check_tmux(p), doctor.check_jq(p)]
+    if not p.which("claude"):
+        checks.append(doctor.check_claude(p))
+    blocking = [c for c in checks if c.status == doctor.FAIL and c.name != "jq"]
+    for c in checks:
+        if c.status in (doctor.FAIL, doctor.WARN):
+            print(f"🐓 {c.name}: {c.detail}" + (f"\n   → {c.fix}" if c.fix else ""), file=sys.stderr)
+    if blocking:
+        print("\ncorral can't start until that's fixed. `corral doctor` checks everything.", file=sys.stderr)
+        return False
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["doctor"]:
@@ -103,12 +122,7 @@ def main(argv: list[str] | None = None) -> int:
             "`corral doctor` checks what corral needs and tells you how to fix what's missing."
         )
         return 0
-    if not shutil.which("tmux"):
-        print(
-            "corral needs tmux (3.2 or newer). Install it, e.g. `brew install tmux`.\n"
-            "Run `corral doctor` to check everything else.",
-            file=sys.stderr,
-        )
+    if not _preflight():
         return 1
     _migrate_state()
     session = paths.TMUX_SESSION
@@ -135,5 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     os.execvp("tmux", ["tmux", "attach", "-t", f"={session}"])
 
 
+def cli() -> int:
+    return friendly.run(main, "corral")
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

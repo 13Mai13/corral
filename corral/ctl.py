@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from . import core, folders, github, recover, store
+from . import core, folders, friendly, github, recover, store
 from .sessions import ago, read_claude_sessions
 
 OTHER = "📁 other folder… (type a path, Tab completes)"
@@ -339,5 +339,11 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def cli() -> int:
+    # Popups close as soon as they exit, so pause there to let the message be read.
+    popup = len(sys.argv) > 1 and sys.argv[1].endswith("-popup")
+    return friendly.run(main, "corral-ctl", pause=popup)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

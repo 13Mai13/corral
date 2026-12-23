@@ -12,7 +12,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import core, github, keys, paths, recover, store
+from . import core, friendly, github, keys, paths, recover, store
 from .cost import CostTracker
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, ago, read_claude_sessions
 
@@ -289,6 +289,7 @@ class Sidebar(App):
 
     def __init__(self) -> None:
         super().__init__()
+        self.crashed: BaseException | None = None
         self.tracker = CostTracker(paths.PROJECTS_DIR)
         self.ever_claude: set[str] = set()
         self.world: core.World | None = None
@@ -296,6 +297,15 @@ class Sidebar(App):
         self.search_origin = 0
         self.last_search = ""
         self.msg_timer = None
+
+    def _handle_exception(self, error: Exception) -> None:
+        # Remember the error and exit quietly; main() logs it and restarts the sidebar,
+        # instead of Textual printing a screen-filling traceback into the pane.
+        self.crashed = error
+        super()._handle_exception(error)
+
+    def _fatal_error(self) -> None:
+        self._close_messages_no_wait()
 
     def compose(self) -> ComposeResult:
         yield Static(id="header")
@@ -654,8 +664,29 @@ class Sidebar(App):
         self.push_screen(Confirm(f"Close “{s.display_name}”?\nu brings it back.\n", yes="close"), done)
 
 
-def main() -> None:
-    Sidebar().run()
+def main() -> int:
+    """Run the sidebar. After a crash it logs the error and restarts, so the sidebar
+    doesn't just vanish; after three crashes in a minute it stops and waits for you."""
+    crashes: list[float] = []
+    while True:
+        app = Sidebar()
+        app.run()
+        error = getattr(app, "crashed", None)
+        if not error:
+            return app.return_code or 0
+        log = friendly.log_crash(error, "corral sidebar")
+        print(friendly.explain(error, "corral's sidebar", log))
+        now = time.time()
+        crashes = [t for t in crashes if now - t < 60] + [now]
+        if len(crashes) >= 3:
+            try:
+                input("\n   It crashed 3 times in a minute. Press Enter to try again.")
+            except (EOFError, KeyboardInterrupt):
+                return 1
+            crashes = []
+        else:
+            print("   Restarting the sidebar…")
+            time.sleep(2)
 
 
 if __name__ == "__main__":

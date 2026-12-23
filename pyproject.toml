@@ -27,9 +27,9 @@ Homepage = "https://github.com/13Mai13/corral"
 Issues = "https://github.com/13Mai13/corral/issues"
 
 [project.scripts]
-corral = "corral.launch:main"
+corral = "corral.launch:cli"
 corral-sidebar = "corral.app:main"
-corral-ctl = "corral.ctl:main"
+corral-ctl = "corral.ctl:cli"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
