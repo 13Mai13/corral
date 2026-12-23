@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from . import core, folders, recover, store
+from . import core, folders, github, recover, store
 from .sessions import ago, read_claude_sessions
 
 OTHER = "📁 other folder… (type a path, Tab completes)"
@@ -162,6 +162,92 @@ def _recover_popup() -> int:
     return 0
 
 
+def _github_popup() -> int:
+    """What needs you on GitHub. Enter opens it in the browser; Ctrl-S starts a Claude
+    session on it in your local clone of the repo."""
+    if not github.available():
+        print(
+            "\n  GitHub notifications are off.\n  They need the gh CLI (gh auth login) and CORRAL_GH_POLL > 0."
+        )
+        time.sleep(3)
+        return 1
+    print("checking GitHub…", end="\r", flush=True)
+    fresh = github.fetch()
+    print("\r\033[K", end="", flush=True)  # clear the "checking" line
+    with store.update() as ui:
+        gh = ui.setdefault("gh", {})
+        if fresh is not None:
+            gh["items"], gh["checked_at"] = github.to_dicts(fresh), time.time()
+        items, opened = github.from_dicts(gh.get("items", [])), dict(gh.get("opened", {}))
+    if not items:
+        print("\n  🐓 Nothing on GitHub needs you. All clear.")
+        time.sleep(2)
+        return 0
+    pending = {i.id for i in github.pending(items, opened)}
+    now = time.time()
+    # Not-yet-opened first, then the rest (dimmed with ·), each newest first.
+    items.sort(key=lambda i: (i.id not in pending, -datetime_ts(i.updated_at)))
+    rows = [
+        (
+            i.id,
+            f"{'●' if i.id in pending else '·'} {i.label:<9} {i.ref:<24} {i.title}  "
+            f"({github.ago_iso(i.updated_at, now)})",
+        )
+        for i in items
+    ]
+    fzf = shutil.which("fzf")
+    key, action = "", "open"
+    if fzf:
+        res = subprocess.run(
+            [fzf, "--prompt", "github> ", "--height", "100%", "--no-sort",
+             "--delimiter", "\t", "--with-nth", "2..", "--expect", "ctrl-s",
+             "--header", "Enter: open in browser · Ctrl-S: start a Claude session on it · Esc: close"],
+            input="\n".join(f"{k}\t{label}" for k, label in rows),
+            stdout=subprocess.PIPE, text=True,
+        )  # fmt: skip
+        lines = res.stdout.splitlines()
+        if len(lines) >= 2:
+            action = "session" if lines[0] == "ctrl-s" else "open"
+            key = lines[1].split("\t", 1)[0]
+    else:
+        for n, (_, label) in enumerate(rows, 1):
+            print(f"{n:>3}  {label}")
+        try:
+            pick = input("\nNumber to open (s3 = start a Claude session on 3, Enter to close): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            pick = ""
+        if pick.startswith("s"):
+            action, pick = "session", pick[1:]
+        if pick.isdigit() and 0 < int(pick) <= len(rows):
+            key = rows[int(pick) - 1][0]
+    item = next((i for i in items if i.id == key), None)
+    if not item:
+        return 1
+    with store.update() as ui:
+        ui.setdefault("gh", {}).setdefault("opened", {})[item.id] = item.updated_at
+    github.mark_read(item)
+    if action == "open":
+        github.open_in_browser(item.url)
+        return 0
+    clone = github.find_clone(item.repo, core.recent_dirs())
+    if not clone:
+        print(f"\n  No local clone of {item.repo} found among your recent folders.")
+        clone = _ask_folder()
+        if not clone:
+            return 1
+    core.new_session(clone, f"{item.label}: {item.ref}", prompt=github.session_prompt(item))
+    return 0
+
+
+def datetime_ts(iso: str) -> float:
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
 def _placeholder() -> int:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     print(
@@ -206,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         "adopt",
         "new-popup",
         "recover-popup",
+        "github-popup",
         "placeholder",
         "status",
     ):
@@ -218,6 +305,8 @@ def main(argv: list[str] | None = None) -> int:
         return _new_popup()
     if args.cmd == "recover-popup":
         return _recover_popup()
+    if args.cmd == "github-popup":
+        return _github_popup()
     if args.cmd == "status":
         return _status()
 

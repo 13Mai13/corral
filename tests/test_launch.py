@@ -4,8 +4,8 @@ from corral import core, launch, paths
 def test_bindings_only_apply_inside_the_session_and_pass_through_elsewhere():
     cmds = launch.key_bindings("corral", "/x/corral-ctl")
     keys = [c[2] for c in cmds]
-    assert keys[:6] == ["M-Space", "M-Tab", "M-.", "M-,", "M-z", "M-u"]
-    assert keys[6:] == [f"M-{n}" for n in range(1, 10)]
+    assert keys[:7] == ["M-Space", "M-Tab", "M-.", "M-,", "M-z", "M-u", "M-g"]
+    assert keys[7:] == [f"M-{n}" for n in range(1, 10)]
     for c in cmds:
         assert c[3:6] == ["if", "-F", "#{==:#{session_name},corral}"]
         assert c[7] == f"send-keys {c[2]}"

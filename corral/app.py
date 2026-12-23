@@ -12,7 +12,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import core, keys, paths, recover, store
+from . import core, github, keys, paths, recover, store
 from .cost import CostTracker
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, ago, read_claude_sessions
 
@@ -214,6 +214,7 @@ HELP = """\
  b          back to previous
  n          new session
  u          recover closed
+ g          GitHub: reviews, comments
  r          rename
  x          close (asks)
  /          find
@@ -226,6 +227,7 @@ HELP = """\
  ⌥. ⌥,      next / prev session
  ⌥z         full screen on/off
  ⌥u         recover closed
+ ⌥g         GitHub
  ⌥1…9       session N
 
 [dim]j/k scroll · any key closes[/dim]"""
@@ -319,6 +321,9 @@ class Sidebar(App):
         self.set_interval(1.0, self.tick)
         self.set_interval(10.0, self.refresh_cost)
         self.refresh_cost()
+        if github.available():
+            self.set_timer(3.0, self.refresh_github)  # let the sidebar draw first
+            self.set_interval(github.POLL_SECONDS, self.refresh_github)
 
     # ---- periodic work --------------------------------------------------------------
 
@@ -405,6 +410,27 @@ class Sidebar(App):
     def refresh_cost(self) -> None:
         self.tracker.refresh()
 
+    @work(thread=True, exclusive=True, group="github")
+    def refresh_github(self) -> None:
+        """Every CORRAL_GH_POLL seconds: fetch what needs you on GitHub, store it for the
+        badge and the `g` popup, and announce what's new (once per new activity)."""
+        items = github.fetch()
+        if items is None:
+            return
+        with store.update() as ui:
+            gh = ui.setdefault("gh", {})
+            opened = gh.get("opened", {})
+            new = github.to_notify(github.pending(items, opened), set(gh.get("notified", [])))
+            live_ids = {i.id for i in items}
+            gh["items"] = github.to_dicts(items)
+            gh["opened"] = {k: v for k, v in opened.items() if k in live_ids}
+            gh["notified"] = sorted(
+                {i.key for i in items} & (set(gh.get("notified", [])) | {i.key for i in new})
+            )
+            gh["checked_at"] = time.time()
+        if new:
+            notify_mac(*github.summary(new))
+
     def _draw_header(self, total: float, ready: bool) -> None:
         width = max(self.size.width - 2, 10)
         cap = paths.DAILY_CAP
@@ -416,7 +442,18 @@ class Sidebar(App):
         t.append(amount, style="red bold" if frac >= 0.9 else "yellow" if frac >= 0.7 else "")
         t.append("\n")
         t.append_text(bar(frac, width))
+        t.append_text(self._github_line())
         self.query_one("#header", Static).update(t)
+
+    def _github_line(self) -> Text:
+        """`🔔 3 on GitHub  g` under the bar, once the first check has run."""
+        gh = (self.world.ui.get("gh") if self.world else None) or {}
+        if not gh.get("checked_at"):
+            return Text()
+        n = len(github.pending(github.from_dicts(gh.get("items", [])), gh.get("opened", {})))
+        if n:
+            return Text.assemble("\n", (f"🔔 {n} on GitHub", "bold yellow"), ("  g to see", "grey50"))
+        return Text("\n🔔 GitHub: all clear", style="grey50")
 
     def _check_cap(self, total: float, ready: bool) -> None:
         if not ready or not paths.DAILY_CAP:
@@ -515,6 +552,12 @@ class Sidebar(App):
 
     def do_new(self) -> None:
         core.open_popup("new Claude session", "new-popup")
+
+    def do_github(self) -> None:
+        if not github.available():
+            self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
+            return
+        core.open_popup("GitHub", "github-popup")
 
     def do_recover(self) -> None:
         core.open_popup("recover a Claude session", "recover-popup")

@@ -93,7 +93,8 @@ def test_keys_are_single_presses():
     assert keys.action_for("enter") == "open"
     assert keys.action_for("u") == "recover"
     assert keys.action_for("tab") == "next_waiting"
-    assert keys.action_for("g") is None
+    assert keys.action_for("g") == "github"
+    assert keys.action_for("q") is None
     assert all(len(k) == 1 or k.isidentifier() or "+" in k for k in keys.KEYMAP)
 
 

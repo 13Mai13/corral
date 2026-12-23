@@ -19,6 +19,7 @@ def _empty() -> dict[str, Any]:
         "open": [],
         "last_open": [],
         "order": [],
+        "gh": {},  # GitHub notifications: items, opened, notified, checked_at
     }
 
 
