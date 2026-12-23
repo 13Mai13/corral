@@ -86,6 +86,16 @@ claude plugin install corral@corral
 
 </details>
 
+### Uninstall
+
+```sh
+corral uninstall          # shows what it will do and asks first
+uv tool uninstall corral
+```
+
+Running agents are moved to a plain tmux session (`tmux attach -t claude`) first, so nothing stops.
+`--keep-plugin` and `--keep-state` keep those parts.
+
 ## Use
 
 Open a terminal and run `corral` (or your alias). Run it again from any terminal and it reattaches
