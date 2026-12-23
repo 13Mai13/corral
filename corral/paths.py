@@ -20,8 +20,22 @@ EVENTS_DIR = STATE_DIR / "events"
 LEGACY_EVENTS_DIR = LEGACY_STATE_DIR / "events"  # where a not-yet-updated plugin still writes
 UI_FILE = STATE_DIR / "ui.json"
 
+# Settings that didn't parse: (name, value, what was used instead). `corral doctor` shows them.
+SETTING_ERRORS: list[tuple[str, str, str]] = []
+
+
+def number_setting(name: str, default: str, kind: type = float):
+    """A numeric setting; a value that doesn't parse falls back to the default (and is recorded)."""
+    raw = setting(name, default)
+    try:
+        return kind(raw)
+    except ValueError:
+        SETTING_ERRORS.append((f"CORRAL_{name}", raw, default))
+        return kind(default)
+
+
 TMUX_SESSION = setting("SESSION", "corral")
-DAILY_CAP = float(setting("CAP", "300"))
-SIDEBAR_WIDTH = int(setting("WIDTH", "34"))
+DAILY_CAP = number_setting("CAP", "300")
+SIDEBAR_WIDTH = number_setting("WIDTH", "34", int)
 # Folders whose subfolders the new-session picker also lists, e.g. "~/code:~/work".
 PROJECT_DIRS = [os.path.expanduser(p) for p in setting("PROJECT_DIRS").split(os.pathsep) if p.strip()]

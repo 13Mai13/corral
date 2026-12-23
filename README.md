@@ -58,7 +58,7 @@ Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](
 uv tool install git+https://github.com/13Mai13/corral
 ```
 
-That puts `corral` on your PATH.
+That puts `corral` on your PATH. Run `corral doctor` to check that everything it needs is in place; it tells you how to fix anything that isn't.
 
 Install the Claude Code plugin. It's optional, but it's what makes "asking for
 permission" show up as 🟡:

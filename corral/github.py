@@ -28,7 +28,7 @@ REASONS = {
     "author": "on yours",
 }
 
-POLL_SECONDS = int(paths.setting("GH_POLL", "900"))  # 0 turns the feature off
+POLL_SECONDS = paths.number_setting("GH_POLL", "900", int)  # 0 turns the feature off
 REPO_FILTER = [p.strip() for p in paths.setting("GH_REPOS").split(",") if p.strip()]
 MARK_READ = paths.setting("GH_MARK_READ") not in ("", "0", "false", "no")
 

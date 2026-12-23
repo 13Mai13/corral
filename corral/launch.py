@@ -92,11 +92,23 @@ def _migrate_state() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["doctor"]:
+        from . import doctor
+
+        return doctor.main(argv[1:])
     if any(a in ("-h", "--help") for a in argv):
-        print("usage: corral [--no-attach]\n\nOpen (or reattach to) the Claude Code sidebar in tmux.")
+        print(
+            "usage: corral [--no-attach]\n       corral doctor\n\n"
+            "Open (or reattach to) the sidebar for your Claude Code sessions in tmux.\n"
+            "`corral doctor` checks what corral needs and tells you how to fix what's missing."
+        )
         return 0
     if not shutil.which("tmux"):
-        print("corral needs tmux (3.2 or newer). Install it, e.g. `brew install tmux`.", file=sys.stderr)
+        print(
+            "corral needs tmux (3.2 or newer). Install it, e.g. `brew install tmux`.\n"
+            "Run `corral doctor` to check everything else.",
+            file=sys.stderr,
+        )
         return 1
     _migrate_state()
     session = paths.TMUX_SESSION
