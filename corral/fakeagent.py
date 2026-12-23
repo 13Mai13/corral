@@ -4,6 +4,7 @@ It leaves the same traces corral reads from a real Claude session:
 - a session file in $CLAUDE_CONFIG_DIR/sessions/<pid>.json (name, folder, busy/idle)
 
 - hook events in $CORRAL_STATE/events/<session>.json, like the corral plugin writes
+- a transcript in $CLAUDE_CONFIG_DIR/projects/<folder>/<session>.jsonl (folder, title)
 
 Drive it by typing into its pane, like a person: a line of text is a task,
 `/ask <tool>` asks for permission, `/rename <name>` renames the session.
@@ -34,6 +35,30 @@ class FakeAgent:
         self.started_at = time.time()
         self.status = "idle"
         self.session_file = paths.SESSIONS_DIR / f"{self.pid}.json"
+        folder = "-" + self.cwd.strip("/").replace("/", "-").replace(".", "-")  # like Claude's naming
+        self.transcript = paths.PROJECTS_DIR / folder / f"{self.session_id}.jsonl"
+        if not self.name:
+            self.name = self.saved_title()
+
+    def saved_title(self) -> str:
+        """The title in an existing transcript (a resumed session keeps its name)."""
+        try:
+            rows = [json.loads(line) for line in self.transcript.read_text().splitlines() if line.strip()]
+        except (OSError, ValueError):
+            return ""
+        return next((r["customTitle"] for r in reversed(rows) if r.get("type") == "custom-title"), "")
+
+    def append(self, row: dict) -> None:
+        self.transcript.parent.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+        with self.transcript.open("a") as f:
+            f.write(json.dumps({"sessionId": self.session_id, "timestamp": stamp, **row}) + "\n")
+
+    def start_transcript(self) -> None:
+        if not self.transcript.exists():
+            self.append({"type": "user", "cwd": self.cwd, "entrypoint": "cli", "message": {"role": "user"}})
+        if self.name:
+            self.append({"type": "custom-title", "customTitle": self.name})
 
     def register(self) -> None:
         now_ms = int(time.time() * 1000)
@@ -60,6 +85,7 @@ class FakeAgent:
     def run(self) -> None:
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, self.unregister)
+        self.start_transcript()
         self.register()
         self.draw()
         for line in sys.stdin:  # each line typed at the prompt
@@ -88,6 +114,7 @@ class FakeAgent:
             return
         if line.startswith("/rename "):
             self.name = line[len("/rename ") :].strip()
+            self.append({"type": "custom-title", "customTitle": self.name})
             self.register()
             self.draw("renamed")
             return

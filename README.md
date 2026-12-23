@@ -189,15 +189,42 @@ Set these as environment variables before running `corral`:
 ## Develop
 
 ```sh
-uv run pytest           # cost math, status logic, prompt-box detection, recovery
-uv run ruff check . && uv run ruff format .   # lint and format (CI checks both)
-uv run corral-ctl status    # what the sidebar sees, as text
+uv sync
+uv run pytest                    # everything (about 40 s)
+uv run pytest tests/unit         # pure logic, milliseconds
+uv run ruff check . && uv run ruff format .
 ```
 
-Layout: [`corral/app.py`](corral/app.py) is the sidebar,
-[`core.py`](corral/core.py) the tmux moves, [`sessions.py`](corral/sessions.py)
-discovery and status, [`recover.py`](corral/recover.py) closed sessions and the last open set, [`keys.py`](corral/keys.py) the sidebar keymap, [`cost.py`](corral/cost.py) spend, [`ctl.py`](corral/ctl.py)
-the CLI, [`launch.py`](corral/launch.py) the `corral` launcher (tmux session and keys), [`bin/corral`](bin/corral) a wrapper for git clones, and [`plugin/`](plugin) the Claude Code hooks.
+The tests come in three layers:
+
+| Layer | What it drives | Catches |
+| --- | --- | --- |
+| `tests/unit` | pure functions: status logic, cost, keys, parsing, doctor checks | logic and edge cases |
+| `tests/integration` | `corral.core` and the `corral` / `corral-ctl` commands on a real tmux server, with fake agents | pane moves, discovery, ordering, resume, restore, uninstall, wiring |
+| `tests/e2e` | the real sidebar in a tmux pane, driven by keystrokes | user flows: open, reorder, close and recover, restore after a reboot, crash recovery, GitHub badge |
+
+Every test runs in a throwaway world: its own Claude config folder, corral state folder and
+tmux server (`tests/conftest.py` sets these before corral is imported), with no `~/.tmux.conf`,
+`SHELL=/bin/sh`, and a stub `claude` that refuses to run. Outside tools are faked at the
+boundary: `corral/fakeagent.py` stands in for Claude Code (it registers a session, writes a
+transcript and hook events, draws a prompt box, and reacts to typed tasks, `/ask` and `/rename`),
+and the tests also bring fake `fzf`, `gh` and `claude plugin` commands. Your real sessions are
+never touched. Integration and e2e tests need tmux and are skipped without it.
+
+When adding a feature, write the failing test first. When adding a test for behaviour that
+already exists, break the code on purpose and check that the test fails.
+
+`uv run corral-ctl status` prints what the sidebar sees, as text.
+
+Layout: [`app.py`](corral/app.py) is the sidebar, [`core.py`](corral/core.py) the tmux moves,
+[`sessions.py`](corral/sessions.py) discovery and status, [`recover.py`](corral/recover.py) closed
+sessions and the last open set, [`cost.py`](corral/cost.py) spend, [`github.py`](corral/github.py)
+GitHub notifications, [`keys.py`](corral/keys.py) the sidebar keymap, [`launch.py`](corral/launch.py)
+the `corral` command, [`ctl.py`](corral/ctl.py) the commands tmux keys and popups call,
+[`doctor.py`](corral/doctor.py), [`setup.py`](corral/setup.py), [`plugin.py`](corral/plugin.py) and
+[`uninstall.py`](corral/uninstall.py) the subcommands, [`friendly.py`](corral/friendly.py) crash
+handling, [`fakeagent.py`](corral/fakeagent.py) the Claude stand-in, and [`plugin/`](plugin) the
+Claude Code hooks.
 
 ## License
 

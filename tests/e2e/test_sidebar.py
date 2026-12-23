@@ -1,0 +1,141 @@
+"""The real sidebar, driven by keystrokes; checked on screen and in tmux."""
+
+import os
+import sys
+import time
+
+import pytest
+
+from corral import core
+
+pytestmark = pytest.mark.e2e
+
+
+def stage(wait_for, pane, what):
+    wait_for(lambda: core.snapshot().stage and core.snapshot().stage.id == pane, what=what)
+
+
+def test_the_sidebar_lists_sessions_and_space_opens_the_selected_one(corral_app, agents, project, wait_for):
+    app = corral_app()
+    first = agents.start("first", cwd=project("a"))
+    second = agents.start("second", cwd=project("b"))
+    wait_for(lambda: "first" in app.screen() and "second" in app.screen(), what="both sessions listed")
+    stage(wait_for, second.pane, "corral to put the most recent session on stage")
+    app.press("Space")  # the cursor starts on row 1: "first"
+    stage(wait_for, first.pane, "Space to open the first session")
+
+
+def row_order(app, *names):
+    """The names as they appear top to bottom in the sidebar."""
+    screen = app.screen()
+    return sorted(names, key=screen.find)
+
+
+def test_shift_j_moves_the_selected_session_down(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    agents.start("bravo", cwd=project("b"))
+    wait_for(lambda: row_order(app, "alpha", "bravo") == ["alpha", "bravo"] and "bravo" in app.screen(),
+             what="both listed in start order")  # fmt: skip
+    app.press("J")  # cursor on alpha
+    wait_for(lambda: row_order(app, "alpha", "bravo") == ["bravo", "alpha"], what="alpha to move below bravo")
+
+
+def test_a_closed_session_comes_back_from_the_recover_list(corral_app, agents, project, popup, wait_for):
+    app = corral_app()
+    agent = agents.start("billing fix", cwd=project("billing-api"))
+    sid = agent.session_id
+    wait_for(lambda: "billing fix" in app.screen(), what="the session listed")
+    app.press("x", "y")
+    wait_for(lambda: not core.snapshot().sessions, what="the session to close")
+
+    offered = popup(
+        "recover-popup", pick=1, env={"CORRAL_AGENT_CMD": f"{sys.executable} -m corral.fakeagent"}
+    )
+    assert "billing fix" in offered[0]
+    wait_for(lambda: [s.session_id for s in core.snapshot().sessions] == [sid], what="the same session back")
+    wait_for(lambda: "billing fix" in app.screen(), what="it listed again under its name")
+
+
+def test_after_a_reboot_corral_offers_to_reopen_everything_in_order(
+    corral_app, agents, project, tmux, wait_for
+):
+    env = {**os.environ, "CORRAL_AGENT_CMD": f"{sys.executable} -m corral.fakeagent"}
+    app = corral_app(env=env)
+    ids = [agents.start(name, cwd=project(name)).session_id for name in ("api", "web", "docs")]
+    wait_for(lambda: all(n in app.screen() for n in ("api", "web", "docs")), what="all three listed")
+    time.sleep(1.5)  # the sidebar saves what's open on its next tick
+
+    tmux("kill-server")  # the machine reboots: tmux and every agent are gone
+    wait_for(lambda: not core.snapshot().sessions, what="the agents to be gone")
+
+    app = corral_app(env=env, ready="open last time?")  # the offer to reopen
+    app.press("y")
+    wait_for(lambda: [s.session_id for s in core.snapshot().sessions] == ids, what="all three back, in order")
+
+
+CRASH_ONCE = """
+import corral.app as app
+real_tick, crashed = app.Sidebar.tick, []
+def tick(self):
+    if len(crashed) == 0 and getattr(self, "_ticks", 0) >= 2:
+        crashed.append(1)
+        raise RuntimeError("injected failure")
+    self._ticks = getattr(self, "_ticks", 0) + 1
+    return real_tick(self)
+app.Sidebar.tick = tick
+app.main()
+"""
+
+
+def test_a_crashing_sidebar_logs_the_error_and_comes_back(tmux, wait_for):
+    from corral import friendly
+
+    pane = tmux("-f", "/dev/null", "new-session", "-d", "-s", "crash", "-x", "80", "-y", "30", "-P", "-F", "#{pane_id}",
+                sys.executable, "-c", CRASH_ONCE)  # fmt: skip
+    wait_for(lambda: friendly.CRASH_LOG.exists() and "injected failure" in friendly.CRASH_LOG.read_text(),
+             what="the crash to be logged")  # fmt: skip
+    wait_for(
+        lambda: "Claude today" in tmux("capture-pane", "-p", "-t", pane), what="the sidebar to come back"
+    )
+    assert "Traceback" not in tmux("capture-pane", "-p", "-S", "-", "-t", pane)
+
+
+ALWAYS_CRASH = """
+import corral.app as app
+def tick(self):
+    raise RuntimeError("injected failure")
+app.Sidebar.tick = tick
+app.main()
+"""
+
+
+def test_a_sidebar_that_keeps_crashing_stops_with_a_short_message(tmux, wait_for):
+    pane = tmux("-f", "/dev/null", "new-session", "-d", "-s", "crash", "-x", "100", "-y", "40", "-P", "-F", "#{pane_id}",
+                sys.executable, "-c", ALWAYS_CRASH)  # fmt: skip
+    wait_for(
+        lambda: "crashed 3 times" in tmux("capture-pane", "-p", "-t", pane), timeout=20, what="it to give up"
+    )
+    history = tmux("capture-pane", "-p", "-S", "-", "-t", pane)  # everything printed, scrolled off or not
+    assert "injected failure" in history and "Traceback" not in history
+
+
+def notification(id, reason, number, title):
+    return {"id": id, "reason": reason, "updated_at": "2026-12-20T10:00:00Z", "repository": {"full_name": "acme/shop"},
+            "subject": {"title": title, "type": "PullRequest",
+                        "url": f"https://api.github.com/repos/acme/shop/pulls/{number}"}}  # fmt: skip
+
+
+def test_github_review_requests_show_as_a_badge(corral_app, fake_gh, wait_for):
+    env = fake_gh([notification("1", "review_requested", 12, "Add cache"), notification("2", "comment", 9, "Fix it"),
+                   notification("3", "subscribed", 4, "Noise")])  # fmt: skip
+    app = corral_app(env=env)
+    wait_for(lambda: "🔔 2 on GitHub" in app.screen(), timeout=15, what="the GitHub badge")
+
+
+def test_a_session_asking_permission_says_so_in_the_sidebar(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agent = agents.start("deploy", cwd=project("infra"))
+    wait_for(lambda: "deploy" in app.screen(), what="the session listed")
+    agents.type(agent, "/ask Bash: terraform apply")
+    wait_for(lambda: "asks permission" in app.screen(), what="the row to say it asks permission")
