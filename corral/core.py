@@ -271,7 +271,7 @@ def kill(pane_id: str) -> None:
     tmux.run("kill-pane", "-t", pane_id)
 
 
-def new_session(directory: str, name: str = "", resume: str = "", show: bool = True) -> str:
+def new_session(directory: str, name: str = "", resume: str = "", show: bool = True, prompt: str = "") -> str:
     """Start Claude in a hidden window (or continue session `resume`), then put it on stage."""
     shell = os.environ.get("SHELL", "/bin/zsh")
     args = ["new-window", "-d", "-t", f"{CC}:", "-c", directory, "-P", "-F", "#{pane_id}"]
@@ -280,6 +280,7 @@ def new_session(directory: str, name: str = "", resume: str = "", show: bool = T
             args += ["-e", f"{k}={v}"]
     # Claude's flags go in as real arguments ("$@"), so no shell has to split or quote them.
     flags = (["--resume", resume] if resume else []) + (["-n", name] if name else [])
+    flags += [prompt] if prompt else []  # Claude's first message, sent on start
     args += [shell, "-lc", 'exec claude "$@"', "claude", *flags]
     pane = tmux.run(*args).strip()
     if pane and show:

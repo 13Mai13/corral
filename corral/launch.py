@@ -45,6 +45,7 @@ def key_bindings(session: str, ctl: str) -> list[list[str]]:
     popup = "display-popup -E -w 80% -h 70% -T ' recover a Claude session ' " + shlex.quote(
         f"{ctl} recover-popup"
     )
+    gh_popup = "display-popup -E -w 80% -h 70% -T ' GitHub ' " + shlex.quote(f"{ctl} github-popup")
     cmds = [
         bind("M-Space", run("toggle #{pane_id}")),
         bind("M-Tab", run("next-waiting")),
@@ -52,6 +53,7 @@ def key_bindings(session: str, ctl: str) -> list[list[str]]:
         bind("M-,", run("cycle -1")),
         bind("M-z", run("zoom")),
         bind("M-u", popup),
+        bind("M-g", gh_popup),
     ]
     cmds += [bind(f"M-{n}", run(f"goto {n}")) for n in range(1, 10)]
     return cmds

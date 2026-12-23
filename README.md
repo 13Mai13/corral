@@ -47,11 +47,12 @@ the stage, so the sidebar never moves.
 - **Recover closed sessions.** Nobody gets left outside the fence: press `u` (or `Alt+u` from anywhere) for a list of sessions that aren't running, newest first, with name, folder and when you last used them. Pick one and it's resumed where it left off (`claude --resume`, in its own folder). Type to filter.
 - **Survives reboots.** corral remembers which sessions were open. If it starts empty (after a reboot, or after tmux was killed), it asks whether to reopen them. Say no and they stay at the top of the `u` list. A session that's already running somewhere is never started twice.
 - **Picks up forgotten sessions.** On start, Claude panes left running in *detached* tmux sessions are moved in. Panes where Claude has exited are left alone.
+- **GitHub, without the browser tab.** 🔔 Every 15 minutes corral asks GitHub (through your `gh` login) for review requests, comments on your PRs and issues, and mentions. The count shows under the spend bar, and you get a desktop notification once per new bit of activity. `g` opens the list: `Enter` opens one in the browser, and `Ctrl-S` starts a Claude session on it in your local clone of the repo. That session reads the PR or issue with `gh` and reports back, but never posts, pushes or approves without asking you.
 - **Cleans up after itself.** 🧹 When Claude exits, its pane closes and the stage shows the next waiting session (or the most recently active one).
 
 ## Install
 
-Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf`.
+Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf` and the [GitHub CLI](https://cli.github.com) (`gh`, for GitHub notifications).
 
 ```sh
 uv tool install git+https://github.com/13Mai13/corral
@@ -104,6 +105,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `b` | back to the previous session |
 | `n` | new session |
 | `u` | recover a closed session |
+| `g` | GitHub: review requests, comments, mentions |
 | `r` | rename |
 | `x` | close (asks; only `y` confirms, so a stray `Enter` can't) |
 | `/` | find by name or folder as you type. `Enter` keeps it, `Esc` undoes it |
@@ -118,6 +120,7 @@ Anywhere in corral, one modifier (`Alt`) plus a thumb or home-row key:
 | `Alt+.` / `Alt+,` | next / previous session on the stage |
 | `Alt+z` | full screen on/off for the session on stage |
 | `Alt+u` | recover a closed session |
+| `Alt+g` | GitHub list |
 | `Alt+1` … `Alt+9` | open session N (if numbers are on a layer you use) |
 
 These skip the `Alt` keys Claude's own prompt uses (`Alt+b`/`Alt+f`/`Alt+d` word moves,
@@ -133,6 +136,7 @@ Option still types `€`, `@` and the rest.
  Claude Code ──hooks──▶ ~/.local/state/corral/events/<session>.json   (working / permission / finished)
  Claude Code ─────────▶ ~/.claude/sessions/<pid>.json                      (name, cwd, busy / idle)
  Claude Code ─────────▶ ~/.claude/projects/**/*.jsonl                      (token usage → $)
+ gh api notifications ─▶ ~/.local/state/corral/ui.json  (every 15 min)    (reviews, comments, mentions)
                                │
                                ▼
               corral-sidebar (Textual, left pane)  ◀──▶  tmux: swap-pane / join-pane / break-pane
@@ -160,6 +164,9 @@ Set these as environment variables before running `corral`:
 | `CORRAL_SESSION` | `corral` | tmux session name |
 | `CORRAL_STATE` | `~/.local/state/corral` | where events and sidebar state live |
 | `CORRAL_NO_ADOPT` | unset | set to skip pulling in detached tmux sessions |
+| `CORRAL_GH_POLL` | `900` | seconds between GitHub checks (`0` turns them off; also off without `gh`) |
+| `CORRAL_GH_REPOS` | unset | only these repos, comma-separated, wildcards allowed (e.g. `me/corral,my-org/*`) |
+| `CORRAL_GH_MARK_READ` | unset | set to `1` to also mark an item read on GitHub when you open it from corral |
 | `CORRAL_PROJECT_DIRS` | unset | folders whose subfolders the new-session picker lists, `:`-separated (e.g. `~/code:~/work`) |
 
 ## Fences (limits)
