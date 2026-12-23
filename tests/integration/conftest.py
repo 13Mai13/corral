@@ -3,6 +3,7 @@
 Fake agents are separate processes that register themselves the way Claude Code does
 (see corral/fakeagent.py), so corral discovers them through its normal code paths."""
 
+import json
 import os
 import shlex
 import shutil
@@ -147,3 +148,63 @@ def project(tmp_path):
 def fake_agent_cmd(monkeypatch):
     """New sessions and resumes start the fake agent instead of Claude."""
     monkeypatch.setenv("CORRAL_AGENT_CMD", f"{sys.executable} -m corral.fakeagent")
+
+
+def command(name: str, *args: str, env: dict | None = None, input: str | None = None):
+    """Run one of corral's installed commands (corral, corral-ctl) as a process."""
+    exe = str(Path(sys.executable).with_name(name))
+    return subprocess.run([exe, *args], capture_output=True, text=True, env=env, input=input, timeout=60)
+
+
+@pytest.fixture(name="command")
+def command_fixture():
+    return command
+
+
+FAKE_CLAUDE = r'''#!{python}
+"""A fake `claude` CLI: just enough `claude plugin …` for corral, with state in a JSON file."""
+import json, sys
+STATE = {state!r}
+s = json.load(open(STATE))
+args = sys.argv[1:]
+def save(): json.dump(s, open(STATE, "w"))
+if args[:2] == ["plugin", "list"]:
+    print("Installed plugins:\n")
+    for p in s["plugins"]: print(f"  ❯ {{p}}\n    Status: ✔ enabled\n")
+elif args[:3] == ["plugin", "marketplace", "list"]:
+    for m in s["marketplaces"]: print(f"  ❯ {{m}}")
+elif args[:3] == ["plugin", "marketplace", "add"]:
+    s["marketplaces"].append(args[3].split("/")[-1]); save()
+elif args[:3] == ["plugin", "marketplace", "remove"]:
+    s["marketplaces"].remove(args[3]); save()
+elif args[:2] == ["plugin", "install"]:
+    if args[2].split("@")[1] not in s["marketplaces"]: sys.exit("marketplace not found")
+    s["plugins"].append(args[2]); save()
+elif args[:2] == ["plugin", "uninstall"]:
+    s["plugins"].remove(args[2]); save()
+elif args == ["--version"]:
+    print("9.9.9 (Claude Code)")
+'''
+
+
+class FakeClaude:
+    def __init__(self, folder: Path, plugins=(), marketplaces=()):
+        self.state = folder / "claude-state.json"
+        self.state.write_text(json.dumps({"plugins": list(plugins), "marketplaces": list(marketplaces)}))
+        self.bin = folder / "bin"
+        self.bin.mkdir()
+        script = self.bin / "claude"
+        script.write_text(FAKE_CLAUDE.format(python=sys.executable, state=str(self.state)))
+        script.chmod(0o755)
+
+    @property
+    def plugins(self) -> list[str]:
+        return json.loads(self.state.read_text())["plugins"]
+
+    def env(self) -> dict:
+        return {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"}
+
+
+@pytest.fixture
+def fake_claude(tmp_path):
+    return lambda **kw: FakeClaude(tmp_path, **kw)

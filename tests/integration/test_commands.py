@@ -1,0 +1,95 @@
+"""corral's commands run as real processes against an isolated tmux server."""
+
+import pytest
+
+from corral import core
+
+pytestmark = pytest.mark.integration
+
+
+def test_corral_sets_up_its_session_with_a_sidebar(command, wait_for):
+    assert command("corral", "--no-attach").returncode == 0
+    wait_for(lambda: core.snapshot().sidebar, what="the sidebar pane")
+
+
+def test_corrals_alt_keys_only_act_inside_corral(command, tmux):
+    command("corral", "--no-attach")
+    binding = tmux("list-keys", "-T", "root", "M-Space")
+    assert "if-shell -F" in binding and "#{==:#{session_name},corral}" in binding
+    assert "send-keys M-Space" in binding  # elsewhere the key passes through
+
+
+def test_goto_n_opens_session_n(command, agents, project):
+    command("corral", "--no-attach")
+    agents.start("first", cwd=project("a"))
+    second = agents.start("second", cwd=project("b"))
+    assert command("corral-ctl", "goto", "2").returncode == 0
+    assert core.snapshot().stage.id == second.pane
+
+
+def test_toggle_moves_focus_between_sidebar_and_stage(command, agents, project, tmux, wait_for):
+    command("corral", "--no-attach")
+    agent = agents.start("only", cwd=project("a"))
+    command("corral-ctl", "goto", "1")
+    sidebar = core.snapshot().sidebar.id
+
+    def active():
+        return tmux("display-message", "-p", "-t", "corral:main", "#{pane_id}")
+
+    command("corral-ctl", "toggle", sidebar)
+    assert active() == agent.pane
+    command("corral-ctl", "toggle", agent.pane)
+    assert active() == sidebar
+
+
+def test_uninstall_keeps_agents_running_and_removes_corral(command, agents, project, tmux):
+    command("corral", "--no-attach")
+    agent = agents.start("keep me", cwd=project("a"))
+    result = command("corral", "uninstall", "--yes", "--keep-plugin", "--keep-state")
+    assert result.returncode == 0
+    assert tmux("list-sessions", "-F", "#{session_name}").split() == ["claude"]
+    assert agent.pane in tmux("list-panes", "-t", "claude", "-F", "#{pane_id}").split()
+    assert tmux("list-keys", "-T", "root", "M-Space") == ""
+
+
+def test_uninstall_asks_first_and_changes_nothing_on_no(command, agents, project, tmux):
+    command("corral", "--no-attach")
+    result = command("corral", "uninstall", input="n\n")
+    assert result.returncode == 1 and "Nothing changed" in result.stdout
+    assert "corral" in tmux("list-sessions", "-F", "#{session_name}").split()
+
+
+def test_plugin_install_leaves_the_plugin_installed(command, fake_claude):
+    claude = fake_claude()
+    assert command("corral", "plugin", "install", env=claude.env()).returncode == 0
+    assert claude.plugins == ["corral@corral"]
+
+
+def test_plugin_install_replaces_the_old_plugin(command, fake_claude):
+    claude = fake_claude(plugins=["agent-multiplexer@agent-multiplexer"], marketplaces=["agent-multiplexer"])
+    command("corral", "plugin", "install", env=claude.env())
+    assert claude.plugins == ["corral@corral"]
+
+
+def no_tmux_env(tmp_path):
+    import os
+    import shutil
+
+    bare = tmp_path / "bare-bin"
+    bare.mkdir()
+    for tool in ("jq", "sh"):  # everything corral needs except tmux
+        if shutil.which(tool):
+            (bare / tool).symlink_to(shutil.which(tool))
+    return {**os.environ, "PATH": str(bare)}
+
+
+def test_without_tmux_corral_says_how_to_fix_it_instead_of_crashing(command, tmp_path):
+    result = command("corral", "--no-attach", env=no_tmux_env(tmp_path))
+    assert result.returncode == 1
+    assert "tmux: not installed" in result.stderr and "Traceback" not in result.stderr
+
+
+def test_doctor_fails_and_lists_the_fix_when_tmux_is_missing(command, tmp_path):
+    result = command("corral", "doctor", env=no_tmux_env(tmp_path))
+    assert result.returncode == 1
+    assert "✗ tmux" in result.stdout and "problem" in result.stdout
