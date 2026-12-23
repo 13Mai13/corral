@@ -64,11 +64,12 @@ Install the Claude Code plugin. It's optional, but it's what makes "asking for
 permission" show up as 🟡:
 
 ```sh
-claude plugin marketplace add 13Mai13/corral
-claude plugin install corral@corral
+corral plugin install
 ```
 
-The plugin only affects Claude sessions started after you install it.
+(That runs `claude plugin marketplace add 13Mai13/corral` and `claude plugin install corral@corral`.)
+The plugin only affects Claude sessions started after you install it; `corral plugin status`
+lists the ones that aren't reporting yet, and `corral plugin update` gets the latest version.
 
 To update: `uv tool upgrade corral`, then run `corral` again (it re-applies the keys).
 

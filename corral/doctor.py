@@ -151,7 +151,7 @@ def check_plugin(p: Probe) -> Check:
     blocks = re.split(r"\n\s*❯\s*", "\n" + out)
     mine = next((b for b in blocks if b.strip().startswith("corral@")), "")
     old = next((b for b in blocks if b.strip().startswith("agent-multiplexer@")), "")
-    setup = "claude plugin marketplace add 13Mai13/corral && claude plugin install corral@corral"
+    setup = "corral plugin install"
     if not mine:
         hint = " (the old agent-multiplexer plugin is still installed)" if old else ""
         return Check(
@@ -167,7 +167,7 @@ def check_plugin(p: Probe) -> Check:
     if old:
         return Check(
             "plugin", WARN, "the old agent-multiplexer plugin is still installed",
-            "claude plugin uninstall agent-multiplexer@agent-multiplexer",
+            "corral plugin install  (removes the old one)",
         )  # fmt: skip
     return Check("plugin", OK, "corral@corral enabled")
 
