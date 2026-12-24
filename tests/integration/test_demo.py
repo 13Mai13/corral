@@ -50,11 +50,16 @@ class Demo:
         return command("corral-ctl", "status", env=env).stdout
 
     def stop(self):
+        Demo.stop_world(self.world)
+
+    @staticmethod
+    def stop_world(world):
         import shutil
 
-        if os.path.exists(self.socket):
-            self.tmux("kill-server")
-        shutil.rmtree(self.world, ignore_errors=True)
+        socket = f"{world}/tmux/tmux-{os.getuid()}/default"
+        if os.path.exists(socket):  # by socket path only: never fall back to another server
+            subprocess.run(["tmux", "-S", socket, "kill-server"], capture_output=True)
+        shutil.rmtree(world, ignore_errors=True)
 
 
 @pytest.fixture
@@ -158,3 +163,21 @@ def test_a_director_whose_demo_is_gone_exits_and_creates_nothing(tmp_path):
 def test_the_demo_opens_on_the_session_that_is_working(demo):
     d = demo()
     assert "▶ 1 🟢 api rate limiter" in d.screen(), d.screen()
+
+
+def test_the_demo_starts_on_a_brand_new_machine_from_a_terminal(tmp_path):
+    """No corral state anywhere and a real terminal: the demo must not stop for first-run setup."""
+    import pty
+    import sys
+
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CORRAL_STATE", "CLAUDE_CONFIG_DIR"))}
+    env["HOME"] = str(home)
+    _, terminal = pty.openpty()
+    corral = os.path.join(os.path.dirname(sys.executable), "corral")
+    result = subprocess.run([corral, "--demo", "--no-attach"], stdin=terminal, capture_output=True, text=True,
+                            env=env, timeout=30)  # fmt: skip
+    world = re.search(r"demo world: (\S+)", result.stdout)
+    assert result.returncode == 0 and world, result.stdout + result.stderr
+    Demo.stop_world(world.group(1))

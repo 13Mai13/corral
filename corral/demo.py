@@ -121,7 +121,13 @@ def build(root: Path | None = None) -> World:
     world.create()
     world.seed_closed_sessions()
     corral = str(Path(sys.executable).with_name("corral"))
-    subprocess.run([corral, "--no-attach"], env=world.env, check=True, capture_output=True)
+    # No terminal for this inner launch: it's a machine call, so first-run setup must not start.
+    started = subprocess.run([corral, "--no-attach"], env=world.env, capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL)  # fmt: skip
+    if started.returncode != 0:
+        raise RuntimeError(
+            "corral didn't start in the demo world:\n" + (started.stderr or started.stdout).strip()
+        )
     panes = {name: world.start_agent(name, folder, work) for name, folder, work in AGENTS}
     end = time.time() + 10
     while world.registered() < len(AGENTS) and time.time() < end:
