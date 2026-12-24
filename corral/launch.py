@@ -97,7 +97,8 @@ def _preflight() -> bool:
 
     p = doctor.Probe()
     checks = [doctor.check_tmux(p), doctor.check_jq(p)]
-    if not p.which("claude"):
+    agent = shlex.split(paths.setting("AGENT_CMD", "claude"))[0]
+    if agent == "claude" and not p.which("claude"):  # a custom agent (or the demo) doesn't need Claude
         checks.append(doctor.check_claude(p))
     blocking = [c for c in checks if c.status == doctor.FAIL and c.name != "jq"]
     for c in checks:
@@ -111,6 +112,10 @@ def _preflight() -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if "--demo" in argv:
+        from . import demo
+
+        return demo.main(argv)
     if argv[:1] == ["doctor"]:
         from . import doctor
 
@@ -129,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         return setup.main(argv[1:])
     if any(a in ("-h", "--help") for a in argv):
         print(
-            "usage: corral [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n       corral uninstall\n       corral setup\n\n"
+            "usage: corral [--no-attach]\n       corral --demo [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n       corral uninstall\n       corral setup\n\n"
             "Open (or reattach to) the sidebar for your Claude Code sessions in tmux.\n"
             "`corral doctor` checks what corral needs and tells you how to fix what's missing."
         )

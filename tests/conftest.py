@@ -28,6 +28,21 @@ for d in (CLAUDE_DIR / "sessions", CLAUDE_DIR / "projects", STATE_DIR, TMUX_DIR,
 (BIN / "claude").write_text("#!/bin/sh\necho 'tests must not run the real claude' >&2\nexit 97\n")
 (BIN / "claude").chmod(0o755)
 
+# Guard: tmux silently falls back to the default server (the developer's real one!) when
+# TMUX_TMPDIR points at a folder that doesn't exist. In tests, every tmux call must name a
+# server that exists: an explicit -S socket, or an existing TMUX_TMPDIR. Anything else is
+# refused and logged, and the test that did it fails (see `no_tmux_escapes`).
+REAL_TMUX = shutil.which("tmux") or "tmux"
+ESCAPES = WORLD / "tmux-escapes.log"
+(BIN / "tmux").write_text(f"""#!/bin/sh
+for a in "$@"; do [ "$a" = "-S" ] && exec {REAL_TMUX} "$@"; done
+if [ -n "$TMUX_TMPDIR" ] && [ -d "$TMUX_TMPDIR" ]; then exec {REAL_TMUX} "$@"; fi
+echo "TMUX_TMPDIR=$TMUX_TMPDIR tmux $*" >> {ESCAPES}
+echo "test guard: refused a tmux command that would reach a server outside the test world" >&2
+exit 1
+""")
+(BIN / "tmux").chmod(0o755)
+
 # A fake fzf, so pickers behave the same on every machine: it records the list it was
 # offered ($FAKE_FZF_LOG) and picks line $FAKE_FZF_PICK (1-based; 0 = Esc), printing what
 # real fzf would for the flags corral uses (--print-query, --expect).
@@ -95,6 +110,15 @@ def _wipe(folder: Path) -> None:
             shutil.rmtree(child)
         else:
             child.unlink()
+
+
+@pytest.fixture(autouse=True)
+def no_tmux_escapes():
+    """Fail any test during which something tried to reach a tmux server outside the test world."""
+    before = ESCAPES.read_text() if ESCAPES.exists() else ""
+    yield
+    after = ESCAPES.read_text() if ESCAPES.exists() else ""
+    assert after == before, f"tried to reach a tmux server outside the test world:\n{after[len(before) :]}"
 
 
 @pytest.fixture(autouse=True)
