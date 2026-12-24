@@ -21,6 +21,11 @@ AGENTS = [  # (session name, project folder, seconds a task takes)
     ("blog draft", "blog", 5),
 ]
 
+CLOSED = [  # sessions from earlier today, to recover with `u`: (title, project folder, replies)
+    ("checkout retries", "shop-web", 40),
+    ("release notes", "blog", 25),
+]
+
 # What the director types into each agent: (agent, first at second, repeat every N seconds or 0, text)
 SCRIPT = [
     ("api rate limiter", 0.5, 14, "add a token bucket to the public API"),
@@ -36,6 +41,8 @@ class World:
         self.state = root / "state"
         self.tmux_dir = root / "tmux"
         self.projects = root / "projects"
+
+    def create(self) -> None:
         for d in (
             self.claude / "sessions",
             self.claude / "projects",
@@ -87,31 +94,61 @@ class World:
         self.tmux("send-keys", "-t", pane, "-l", text)
         self.tmux("send-keys", "-t", pane, "Enter")
 
+    def seed_closed_sessions(self) -> None:
+        """Closed sessions from earlier today, written before corral starts (so their spend
+        is counted from the first refresh, and they're there to recover with `u`)."""
+        from .fakeagent import write_closed_session
+
+        today = time.time()
+        for i, (title, folder, replies) in enumerate(CLOSED):
+            cwd = self.projects / folder
+            cwd.mkdir(exist_ok=True)
+            write_closed_session(self.claude / "projects", str(cwd), f"demo-closed-{i}", title, replies,
+                                 today - 3600 * (2 + i))  # fmt: skip
+
+    def sidebar_screen(self) -> str:
+        for line in self.tmux("list-panes", "-a", "-F", "#{pane_id} #{@cc_role}").splitlines():
+            if line.endswith(" sidebar"):
+                return self.tmux("capture-pane", "-p", "-t", line.split()[0])
+        return ""
+
     def registered(self) -> int:
         return len(list((self.claude / "sessions").glob("*.json")))
 
 
 def build(root: Path | None = None) -> World:
     world = World(root or Path(tempfile.mkdtemp(prefix="corral-demo-")))
+    world.create()
+    world.seed_closed_sessions()
     corral = str(Path(sys.executable).with_name("corral"))
     subprocess.run([corral, "--no-attach"], env=world.env, check=True, capture_output=True)
     panes = {name: world.start_agent(name, folder, work) for name, folder, work in AGENTS}
     end = time.time() + 10
     while world.registered() < len(AGENTS) and time.time() < end:
         time.sleep(0.1)
+    while "/ $" not in world.sidebar_screen() and time.time() < end:  # spend counted, sidebar drawn
+        time.sleep(0.1)
     (world.root / "panes.json").write_text(json.dumps(panes))
+    ctl = str(Path(sys.executable).with_name("corral-ctl"))
+    subprocess.run([ctl, "goto", "1"], env=world.env, capture_output=True)  # open on session 1, like Alt+1
     subprocess.Popen(
         [sys.executable, "-m", "corral.demo", "direct", str(world.root)],
         env=world.env, start_new_session=True,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )  # fmt: skip
+    end = time.time() + 10
+    while "▶ 1 🟢" not in world.sidebar_screen() and time.time() < end:  # the director got going
+        time.sleep(0.1)
     return world
 
 
 def direct(root: Path) -> None:
     """Type the SCRIPT into the agents over time, until the demo's tmux server is gone."""
-    world = World(root)
-    panes = json.loads((root / "panes.json").read_text())
+    world = World(root)  # never creates folders: if the demo is already gone, there's nothing to do
+    try:
+        panes = json.loads((root / "panes.json").read_text())
+    except (OSError, ValueError):
+        return
     start = time.time()
     due = {i: first for i, (_, first, _, _) in enumerate(SCRIPT)}
     while world.alive():

@@ -4,10 +4,10 @@ It leaves the same traces corral reads from a real Claude session:
 - a session file in $CLAUDE_CONFIG_DIR/sessions/<pid>.json (name, folder, busy/idle)
 
 - hook events in $CORRAL_STATE/events/<session>.json, like the corral plugin writes
-- a transcript in $CLAUDE_CONFIG_DIR/projects/<folder>/<session>.jsonl (folder, title)
+- a transcript in $CLAUDE_CONFIG_DIR/projects/<folder>/<session>.jsonl (folder, title, token usage)
 
 Drive it by typing into its pane, like a person: a line of text is a task,
-`/ask <tool>` asks for permission, `/rename <name>` renames the session.
+`/ask <tool>` asks for permission (answer `y`), `/rename <name>` renames the session.
 
 Run: python -m corral.fakeagent [-n NAME] [--resume SESSION_ID]
 """
@@ -21,8 +21,43 @@ import sys
 import threading
 import time
 import uuid
+from pathlib import Path
 
 from . import paths
+
+
+def transcript_path(cwd: str, session_id: str, projects: Path | None = None) -> Path:
+    folder = "-" + cwd.strip("/").replace("/", "-").replace(".", "-")  # like Claude's naming
+    return (projects or paths.PROJECTS_DIR) / folder / f"{session_id}.jsonl"
+
+
+def append(path: Path, session_id: str, row: dict, when: float | None = None) -> None:
+    """One transcript row, in Claude's format."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(when or time.time()))
+    with path.open("a") as f:
+        f.write(json.dumps({"sessionId": session_id, "timestamp": stamp, **row}) + "\n")
+
+
+def reply(tokens_out: int = 1_200, cached: int = 40_000) -> dict:
+    """An assistant reply with the token usage corral prices for today's spend."""
+    usage = {"input_tokens": 3_000, "output_tokens": tokens_out, "cache_read_input_tokens": cached}
+    return {"type": "assistant", "message": {"id": f"msg_{uuid.uuid4().hex[:24]}", "model": "claude-opus-5-5",
+                                             "usage": usage}}  # fmt: skip
+
+
+def write_closed_session(
+    projects: Path, cwd: str, session_id: str, title: str, replies: int, when: float
+) -> None:
+    """A finished conversation from earlier, as `claude` leaves it on disk (for the demo)."""
+    path = transcript_path(cwd, session_id, projects)
+    append(
+        path, session_id, {"type": "user", "cwd": cwd, "entrypoint": "cli", "message": {"role": "user"}}, when
+    )
+    append(path, session_id, {"type": "custom-title", "customTitle": title}, when)
+    for i in range(replies):  # a real working session: long contexts, longer answers
+        append(path, session_id, reply(tokens_out=6_000, cached=300_000), when + 60 * (i + 1))
+    os.utime(path, (when + 60 * replies, when + 60 * replies))
 
 
 class FakeAgent:
@@ -34,9 +69,9 @@ class FakeAgent:
         self.cwd = os.getcwd()
         self.started_at = time.time()
         self.status = "idle"
+        self.asking = False  # waiting for a permission answer
         self.session_file = paths.SESSIONS_DIR / f"{self.pid}.json"
-        folder = "-" + self.cwd.strip("/").replace("/", "-").replace(".", "-")  # like Claude's naming
-        self.transcript = paths.PROJECTS_DIR / folder / f"{self.session_id}.jsonl"
+        self.transcript = transcript_path(self.cwd, self.session_id)
         if not self.name:
             self.name = self.saved_title()
 
@@ -49,10 +84,7 @@ class FakeAgent:
         return next((r["customTitle"] for r in reversed(rows) if r.get("type") == "custom-title"), "")
 
     def append(self, row: dict) -> None:
-        self.transcript.parent.mkdir(parents=True, exist_ok=True)
-        stamp = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
-        with self.transcript.open("a") as f:
-            f.write(json.dumps({"sessionId": self.session_id, "timestamp": stamp, **row}) + "\n")
+        append(self.transcript, self.session_id, row)
 
     def start_transcript(self) -> None:
         if not self.transcript.exists():
@@ -77,6 +109,13 @@ class FakeAgent:
         tmp = self.session_file.with_suffix(".tmp")
         tmp.write_text(json.dumps(data))
         os.replace(tmp, self.session_file)
+
+    def later(self, action) -> None:
+        """Run `action` after a task's duration. A background thread, so a stopped agent
+        never comes back to write into a folder that may be gone."""
+        timer = threading.Timer(self.work, action)
+        timer.daemon = True
+        timer.start()
 
     def unregister(self, *_args) -> None:
         self.session_file.unlink(missing_ok=True)
@@ -118,22 +157,33 @@ class FakeAgent:
             self.register()
             self.draw("renamed")
             return
+        if self.asking and line.lower() in ("y", "yes", "1"):
+            self.asking = False
+            self.event("PostToolUse")  # what the hook records after an approved tool runs
+            self.draw("allowed; carrying on")
+            self.later(self.finish)
+            return
         self.status = "busy"
         self.register()
         if line.startswith("/ask"):
+            self.asking = True
             tool = line[4:].strip() or "a tool"
             self.event(
                 "Notification",
                 type="permission_prompt",
                 message=f"Claude needs your permission to use {tool}",
             )
+            self.draw(f"wants to run {tool} · type y to allow")
             return
-        threading.Timer(self.work, self.finish).start()
+        self.draw(f"working on: {line}")
+        self.later(self.finish)
 
     def finish(self) -> None:
+        self.append(reply())
         self.status = "idle"
         self.register()
         self.event("Stop")
+        self.draw("done")
 
 
 def main(argv: list[str] | None = None) -> int:
