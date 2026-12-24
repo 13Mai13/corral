@@ -128,10 +128,12 @@ def build(root: Path | None = None) -> World:
         raise RuntimeError(
             "corral didn't start in the demo world:\n" + (started.stderr or started.stdout).strip()
         )
-    panes = {name: world.start_agent(name, folder, work) for name, folder, work in AGENTS}
-    end = time.time() + 10
-    while world.registered() < len(AGENTS) and time.time() < end:
-        time.sleep(0.1)
+    panes = {}
+    end = time.time() + 15
+    for n, (name, folder, work) in enumerate(AGENTS, 1):  # one at a time: the list follows start order
+        panes[name] = world.start_agent(name, folder, work)
+        while world.registered() < n and time.time() < end:
+            time.sleep(0.05)
     while "/ $" not in world.sidebar_screen() and time.time() < end:  # spend counted, sidebar drawn
         time.sleep(0.1)
     (world.root / "panes.json").write_text(json.dumps(panes))
