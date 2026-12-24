@@ -137,6 +137,7 @@ def build(root: Path | None = None) -> World:
     (world.root / "panes.json").write_text(json.dumps(panes))
     ctl = str(Path(sys.executable).with_name("corral-ctl"))
     subprocess.run([ctl, "goto", "1"], env=world.env, capture_output=True)  # open on session 1, like Alt+1
+    subprocess.run([ctl, "sidebar"], env=world.env, capture_output=True)  # keys go to the sidebar first
     subprocess.Popen(
         [sys.executable, "-m", "corral.demo", "direct", str(world.root)],
         env=world.env, start_new_session=True,

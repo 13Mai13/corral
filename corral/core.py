@@ -104,6 +104,14 @@ def goto(world: World, pane_id: str, focus: bool = True) -> None:
     set_stage_title(s.display_name if s else "")
 
 
+def keep_sidebar_width(world: World) -> None:
+    """Put the sidebar back to its width if a resize changed it (a terminal that attaches at
+    another size, or starts tiny and grows). Not in full screen, where it's hidden."""
+    sb, st = world.sidebar, world.stage
+    if sb and st and sb.width != paths.SIDEBAR_WIDTH and not is_zoomed(sb.window):
+        _fit_sidebar(sb.id)
+
+
 def set_stage_title(name: str) -> None:
     tmux.run("set-option", "-t", CC, "@cc_stage", name)
 
@@ -264,8 +272,8 @@ def cleanup(world: World, ever_claude: set[str]) -> None:
         if p.id != keep:
             tmux.run("kill-pane", "-t", p.id)
     sb = world.sidebar
-    if sb and keep and sb.width != paths.SIDEBAR_WIDTH:
-        _fit_sidebar(sb.id)
+    if sb and keep and sb.width != paths.SIDEBAR_WIDTH and not is_zoomed(sb.window):
+        _fit_sidebar(sb.id)  # (in full screen the hidden sidebar reports 1 column: leave it)
 
 
 def kill(pane_id: str) -> None:

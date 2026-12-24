@@ -181,3 +181,9 @@ def test_the_demo_starts_on_a_brand_new_machine_from_a_terminal(tmp_path):
     world = re.search(r"demo world: (\S+)", result.stdout)
     assert result.returncode == 0 and world, result.stdout + result.stderr
     Demo.stop_world(world.group(1))
+
+
+def test_the_demo_opens_with_the_keyboard_in_the_sidebar(demo):
+    d = demo()
+    active = d.tmux("display-message", "-p", "-t", "corral:main", "#{@cc_role}")
+    assert active == "sidebar"

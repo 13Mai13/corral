@@ -139,3 +139,40 @@ def test_a_session_asking_permission_says_so_in_the_sidebar(corral_app, agents, 
     wait_for(lambda: "deploy" in app.screen(), what="the session listed")
     agents.type(agent, "/ask Bash: terraform apply")
     wait_for(lambda: "asks permission" in app.screen(), what="the row to say it asks permission")
+
+
+def test_the_sidebar_keeps_its_width_when_the_window_is_resized(corral_app, agents, project, tmux, wait_for):
+    from corral import paths
+
+    corral_app()
+    agents.start("only", cwd=project("a"))
+    wait_for(lambda: core.snapshot().stage, what="something on stage")
+    tmux(
+        "resize-window", "-t", "corral:main", "-x", "12"
+    )  # a terminal that starts tiny (e.g. a web terminal)…
+    time.sleep(1.5)
+    tmux("resize-window", "-t", "corral:main", "-x", "120")  # …then grows to its real size
+    wait_for(
+        lambda: core.snapshot().sidebar.width == paths.SIDEBAR_WIDTH, what="the sidebar back at its width"
+    )
+
+
+def test_full_screen_stays_full_screen_while_the_sidebar_ticks(corral_app, agents, project, tmux, wait_for):
+    corral_app()
+    agent = agents.start("only", cwd=project("a"))
+    stage(wait_for, agent.pane, "the agent on stage")
+    tmux("resize-window", "-t", "corral:main", "-x", "120")
+    core.zoom(core.snapshot(), on=True)
+    time.sleep(2.5)  # a couple of sidebar ticks
+    assert core.is_zoomed(core.snapshot().sidebar.window)
+
+
+def test_full_screen_on_the_empty_stage_stays_full_screen(corral_app, tmux, wait_for):
+    corral_app()
+    wait_for(
+        lambda: core.snapshot().stage and core.snapshot().stage.role == "placeholder", what="the placeholder"
+    )
+    tmux("resize-window", "-t", "corral:main", "-x", "120")
+    core.zoom(core.snapshot(), on=True)
+    time.sleep(2.5)  # a couple of sidebar ticks
+    assert core.is_zoomed(core.snapshot().sidebar.window)

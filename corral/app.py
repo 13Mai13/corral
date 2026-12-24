@@ -344,6 +344,7 @@ class Sidebar(App):
         if not w.stage or (w.stage.role == "placeholder" and w.sessions):
             core.refill(w)
             w = core.snapshot()
+        core.keep_sidebar_width(w)
         self._mark_seen(w)
         self._record_open(w)
         core.apply_renames(w)
