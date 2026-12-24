@@ -5,6 +5,7 @@ every Claude session parked in its own hidden window until it is swapped onto th
 import json
 import math
 import os
+import shlex
 import shutil
 import sys
 import time
@@ -281,11 +282,18 @@ def new_session(directory: str, name: str = "", resume: str = "", show: bool = T
     # Claude's flags go in as real arguments ("$@"), so no shell has to split or quote them.
     flags = (["--resume", resume] if resume else []) + (["-n", name] if name else [])
     flags += [prompt] if prompt else []  # Claude's first message, sent on start
-    args += [shell, "-lc", 'exec claude "$@"', "claude", *flags]
+    args += [shell, "-lc", f'exec {agent_command()} "$@"', "agent", *flags]
     pane = tmux.run(*args).strip()
     if pane and show:
         goto(snapshot(), pane)
     return pane
+
+
+def agent_command() -> str:
+    """The agent to start, as shell words: CORRAL_AGENT_CMD (default `claude`). Read when a
+    session starts, so tests and `corral --demo` can swap in a stand-in."""
+    words = shlex.split(paths.setting("AGENT_CMD", "claude"))
+    return " ".join(shlex.quote(w) for w in words) or "claude"
 
 
 def resume(session_id: str, directory: str, show: bool = True) -> str:

@@ -34,7 +34,7 @@ jobs:
           - os: macos-latest
             python: "3.12"
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -47,7 +47,12 @@ jobs:
       - run: uv sync --locked
       - name: Import every module
         run: uv run python -c "import corral.app, corral.ctl, corral.core, corral.recover"
-      - run: uv run pytest -q
+      - name: Unit tests
+        run: uv run pytest -q tests/unit
+      - name: Integration tests (real tmux, fake agents)
+        run: uv run pytest -q tests/integration
+      - name: End-to-end tests (the real sidebar, driven by keystrokes)
+        run: uv run pytest -q tests/e2e
       - name: Plugin hook script is valid
         run: bash -n plugin/hooks/event.sh && jq empty plugin/hooks/hooks.json .claude-plugin/marketplace.json plugin/.claude-plugin/plugin.json
       - name: Launcher script is valid

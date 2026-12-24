@@ -51,3 +51,7 @@ ignore = ["E501"]  # the formatter owns line length; long CSS strings stay reada
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: real tmux server (isolated), fake agents",
+    "e2e: the real sidebar and commands, driven by keystrokes",
+]
