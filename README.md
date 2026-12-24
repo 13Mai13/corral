@@ -10,23 +10,9 @@ today against your daily cap.
 No more hunting through terminal tabs for the one agent that's been waiting on
 you for twenty minutes. Everyone's in the corral. 🐓
 
-```
-┌─ Ghostty ──────────────────────────────────────────────────────────────────────┐
-│ Claude today       $84.20 / $300 │                                             │
-│ ▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░ │  ✻ Running tests…                           │
-│                                  │                                             │
-│   1 🟢 api rate limiter          │                                             │
-│       $31.07 · billing-api       │        the session you picked lives here    │
-│ ▌ 2 🟡 sidebar plugin            │        (the "stage")                        │
-│       $3.27 · corral             │                                             │
-│   3 🟡 flaky test hunt           │                                             │
-│       asks permission · $12.40   │                                             │
-│   4 ⚪ blog draft                │                                             │
-│       $0.85 · blog               │ ─────────────────────────────────────────── │
-│                                  │ ❯                                           │
-│ ␣ open  f full  n new  u recover │ ─────────────────────────────────────────── │
-└──────────────────────────────────┴─────────────────────────────────────────────┘
-```
+![corral: four agents in the sidebar, one asking permission, allowed with y; a session closed and brought back with u](docs/demo.gif)
+
+<sub>This is `corral --demo`: fake agents, no Claude Code needed. Rendered in CI from [`docs/demo.tape`](docs/demo.tape) (Actions → Demo GIF).</sub>
 
 It's built on tmux, but you don't need to know tmux to use it. Each session lives
 in its own hidden tmux window (its own little coop). Opening one swaps it onto
