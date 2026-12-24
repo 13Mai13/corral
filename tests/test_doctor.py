@@ -52,11 +52,9 @@ def test_plugin_states(tmp_path):
         )
 
     assert check(PLUGINS_OK).status == doctor.OK
-    assert (
-        check(PLUGINS_OLD).status == doctor.WARN and "uninstall agent-multiplexer" in check(PLUGINS_OLD).fix
-    )
+    assert check(PLUGINS_OLD).status == doctor.WARN and "removes the old one" in check(PLUGINS_OLD).fix
     missing = check("Installed plugins:\n\n  ❯ other@x\n    Status: ✔ enabled\n")
-    assert missing.status == doctor.WARN and "plugin install corral@corral" in missing.fix
+    assert missing.status == doctor.WARN and missing.fix == "corral plugin install"
     assert check(PLUGINS_OK.replace("✔ enabled", "✘ disabled")).status == doctor.WARN
 
 

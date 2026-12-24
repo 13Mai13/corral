@@ -115,9 +115,13 @@ def main(argv: list[str] | None = None) -> int:
         from . import doctor
 
         return doctor.main(argv[1:])
+    if argv[:1] == ["plugin"]:
+        from . import plugin
+
+        return plugin.main(argv[1:])
     if any(a in ("-h", "--help") for a in argv):
         print(
-            "usage: corral [--no-attach]\n       corral doctor\n\n"
+            "usage: corral [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n\n"
             "Open (or reattach to) the sidebar for your Claude Code sessions in tmux.\n"
             "`corral doctor` checks what corral needs and tells you how to fix what's missing."
         )
