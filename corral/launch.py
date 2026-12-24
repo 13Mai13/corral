@@ -123,14 +123,27 @@ def main(argv: list[str] | None = None) -> int:
         from . import uninstall
 
         return uninstall.main(argv[1:])
+    if argv[:1] == ["setup"]:
+        from . import setup
+
+        return setup.main(argv[1:])
     if any(a in ("-h", "--help") for a in argv):
         print(
-            "usage: corral [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n       corral uninstall\n\n"
+            "usage: corral [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n       corral uninstall\n       corral setup\n\n"
             "Open (or reattach to) the sidebar for your Claude Code sessions in tmux.\n"
             "`corral doctor` checks what corral needs and tells you how to fix what's missing."
         )
         return 0
-    if not _preflight():
+    from . import setup
+
+    if setup.first_run():
+        if not setup.Wizard().run():
+            return 1
+        try:
+            input("\n  Press Enter to open corral. ")
+        except (EOFError, KeyboardInterrupt):
+            return 0
+    elif not _preflight():
         return 1
     _migrate_state()
     session = paths.TMUX_SESSION
