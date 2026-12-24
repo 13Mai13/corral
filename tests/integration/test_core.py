@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from corral import core, store
+from corral import core, paths, store
 
 pytestmark = pytest.mark.integration
 
@@ -201,3 +201,28 @@ def test_switching_sessions_keeps_full_screen(corral, agents, project):
     core.goto(core.snapshot(), b.pane)
     w = core.snapshot()
     assert (w.stage.id, core.is_zoomed(w.sidebar.window)) == (b.pane, True)
+
+
+def test_answering_yes_to_a_permission_request_lets_the_agent_finish(corral, agents, project, wait_for):
+    agent = agents.start("asking", cwd=project("a"))
+    agents.type(agent, "/ask Bash: pytest")
+    wait_for(lambda: state_of(agent) == "permission", what="the permission request")
+    agents.type(agent, "y")
+    wait_for(lambda: state_of(agent) == "working", what="it to carry on")
+    wait_for(lambda: state_of(agent) in ("idle", "waiting"), what="it to finish")
+
+
+def test_an_agent_asking_permission_says_what_and_how_to_answer(corral, agents, project, tmux, wait_for):
+    agent = agents.start("asking", cwd=project("a"))
+    agents.type(agent, "/ask Bash: pytest -x")
+    wait_for(lambda: "Bash: pytest -x" in tmux("capture-pane", "-p", "-t", agent.pane)
+             and "type y to allow" in tmux("capture-pane", "-p", "-t", agent.pane), what="the request on screen")  # fmt: skip
+
+
+def test_an_agent_stopped_mid_task_writes_nothing_afterwards(corral, agents, project, wait_for):
+    agent = agents.start("busy", cwd=project("a"))  # tasks take 0.5 s in tests
+    agents.type(agent, "a long task")
+    wait_for(lambda: state_of(agent) == "working", what="work to start")
+    agents.stop(agent)
+    time.sleep(1.0)  # past the moment the task would have finished
+    assert not (paths.SESSIONS_DIR / f"{agent.pid}.json").exists()

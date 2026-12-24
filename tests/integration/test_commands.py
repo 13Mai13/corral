@@ -93,3 +93,13 @@ def test_doctor_fails_and_lists_the_fix_when_tmux_is_missing(command, tmp_path):
     result = command("corral", "doctor", env=no_tmux_env(tmp_path))
     assert result.returncode == 1
     assert "✗ tmux" in result.stdout and "problem" in result.stdout
+
+
+def test_without_claude_code_corral_says_how_to_install_it(command):
+    import os
+
+    path = os.pathsep.join(
+        d for d in os.environ["PATH"].split(os.pathsep) if not os.path.exists(os.path.join(d, "claude"))
+    )
+    result = command("corral", "--no-attach", env={**os.environ, "PATH": path})
+    assert result.returncode == 1 and "Claude Code" in result.stderr

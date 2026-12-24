@@ -50,6 +50,17 @@ the stage, so the sidebar never moves.
 - **GitHub, without the browser tab.** 🔔 Every 15 minutes corral asks GitHub (through your `gh` login) for review requests, comments on your PRs and issues, and mentions. The count shows under the spend bar, and you get a desktop notification once per new bit of activity. `g` opens the list: `Enter` opens one in the browser, and `Ctrl-S` starts a Claude session on it in your local clone of the repo. That session reads the PR or issue with `gh` and reports back, but never posts, pushes or approves without asking you.
 - **Cleans up after itself.** 🧹 When Claude exits, its pane closes and the stage shows the next waiting session (or the most recently active one).
 
+## Try it
+
+```sh
+uvx --from git+https://github.com/13Mai13/corral corral --demo
+```
+
+The demo runs corral with four fake agents in a throwaway world: one working, one asking for
+permission (open it and type `y`), one finished and waiting for you, one idle, plus closed
+sessions to bring back with `u`. It needs tmux, but not Claude Code, and it never touches your
+real sessions. Detach to leave (your tmux prefix, then `d`; `Ctrl-b d` by default) and everything is cleaned up.
+
 ## Install
 
 Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf` and the [GitHub CLI](https://cli.github.com) (`gh`, for GitHub notifications).
