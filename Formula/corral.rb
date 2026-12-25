@@ -4,8 +4,8 @@ class Corral < Formula
 
   desc "Tmux sidebar for all your coding-agent sessions"
   homepage "https://github.com/13Mai13/corral"
-  url "https://files.pythonhosted.org/packages/1b/13/a225fffd46e19d55d730f08eb5985a5c42983a04f01c020104a0ca1ef715/corral_agents-0.1.0.tar.gz"
-  sha256 "f200baf0e6278680d2cdd14e1e731d59dd72bd7e73f2793dd5f84b19084ff9d8"
+  url "https://files.pythonhosted.org/packages/64/6c/fe1393db6447957aaf467145e6b6ed68e56e4da4ea18fba498a964ed8f1b/corral_agents-0.1.1.tar.gz"
+  sha256 "b4de46a3f03f6830cea313b2821163992b4516a611c1a20160cc448cf9f631a4"
   license "MIT"
 
   depends_on "jq"
