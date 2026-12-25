@@ -22,7 +22,7 @@ def installed(tmp_path_factory):
     subprocess.run(
         ["uv", "build", "--wheel", "-o", str(work / "dist"), str(ROOT)], check=True, capture_output=True
     )
-    wheel = next((work / "dist").glob("corral-*.whl"))
+    wheel = next((work / "dist").glob("corral_agents-*.whl"))
     subprocess.run(["uv", "venv", "-q", str(work / "venv")], check=True, capture_output=True)
     python = work / "venv" / "bin" / "python"
     subprocess.run(

@@ -1,5 +1,5 @@
 [project]
-name = "corral"
+name = "corral-agents"  # on PyPI; the command and the Python package are `corral`
 version = "0.1.0"
 description = "A tmux sidebar for all your Claude Code sessions, with status and daily spend"
 readme = "README.md"

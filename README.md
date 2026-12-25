@@ -39,7 +39,7 @@ the stage, so the sidebar never moves.
 ## Try it
 
 ```sh
-uvx --from git+https://github.com/13Mai13/corral corral --demo
+uvx --from corral-agents corral --demo
 ```
 
 The demo runs corral with four fake agents in a throwaway world: one working, one asking for
@@ -52,7 +52,7 @@ real sessions. Detach to leave (your tmux prefix, then `d`; `Ctrl-b d` by defaul
 Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf` and the [GitHub CLI](https://cli.github.com) (`gh`, for GitHub notifications).
 
 ```sh
-uv tool install git+https://github.com/13Mai13/corral
+uv tool install corral-agents
 ```
 
 That puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
@@ -68,7 +68,7 @@ corral plugin install
 The plugin only affects Claude sessions started after you install it; `corral plugin status`
 lists the ones that aren't reporting yet, and `corral plugin update` gets the latest version.
 
-To update: `uv tool upgrade corral`, then run `corral` again (it re-applies the keys).
+To update: `uv tool upgrade corral-agents`, then run `corral` again (it re-applies the keys).
 
 <details>
 <summary>From a git clone (for hacking on it)</summary>
@@ -87,7 +87,7 @@ claude plugin install corral@corral
 
 ```sh
 corral uninstall          # shows what it will do and asks first
-uv tool uninstall corral
+uv tool uninstall corral-agents
 ```
 
 Running agents are moved to a plain tmux session (`tmux attach -t claude`) first, so nothing stops.

@@ -47,6 +47,7 @@ def test_uninstall_keeps_agents_running_and_removes_corral(command, agents, proj
     agent = agents.start("keep me", cwd=project("a"))
     result = command("corral", "uninstall", "--yes", "--keep-plugin", "--keep-state")
     assert result.returncode == 0
+    assert "uv tool uninstall corral-agents" in result.stdout  # the package's name on PyPI
     assert tmux("list-sessions", "-F", "#{session_name}").split() == ["claude"]
     assert agent.pane in tmux("list-panes", "-t", "claude", "-F", "#{pane_id}").split()
     assert tmux("list-keys", "-T", "root", "M-Space") == ""

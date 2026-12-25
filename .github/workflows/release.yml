@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi  # protected: a maintainer approves before anything is uploaded
-      url: https://pypi.org/p/corral
+      url: https://pypi.org/p/corral-agents
     permissions:
       id-token: write  # trusted publishing
     steps:
