@@ -70,6 +70,7 @@ class FakeAgent:
         self.started_at = time.time()
         self.status = "idle"
         self.asking = False  # waiting for a permission answer
+        self.shown = ""  # what the screen says now, to redraw after a resize
         self.session_file = paths.SESSIONS_DIR / f"{self.pid}.json"
         self.transcript = transcript_path(self.cwd, self.session_id)
         if not self.name:
@@ -124,6 +125,7 @@ class FakeAgent:
     def run(self) -> None:
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, self.unregister)
+        signal.signal(signal.SIGWINCH, lambda *_: self.draw(self.shown))  # resized: redraw, like a real TUI
         self.start_transcript()
         self.register()
         self.draw()
@@ -141,6 +143,7 @@ class FakeAgent:
     def draw(self, message: str = "") -> None:
         """Claude's screen, roughly: a message, then the prompt box (a ─ border, `❯`, a ─ border)
         with the cursor after `❯`, so text you type shows up in the box like in Claude."""
+        self.shown = message
         width = shutil.get_terminal_size((80, 24)).columns
         border = "─" * width
         sys.stdout.write("\033[2J\033[H")  # clear, home

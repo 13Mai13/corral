@@ -1,0 +1,31 @@
+name: Demo GIF
+
+# Renders docs/demo.tape (the README animation) from `corral --demo`, plus screenshots of
+# the key moments, and uploads them. Runs when the tape changes, or from "Run workflow".
+on:
+  pull_request:
+    paths: [docs/demo.tape, .github/workflows/demo-gif.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update -q && sudo apt-get install -yq tmux jq fzf
+      - run: uv sync --locked
+      - run: mkdir -p docs/frames
+      - uses: charmbracelet/vhs-action@v2
+        with:
+          path: docs/demo.tape
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo
+          path: |
+            docs/demo.gif
+            docs/frames/

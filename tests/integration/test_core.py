@@ -226,3 +226,15 @@ def test_an_agent_stopped_mid_task_writes_nothing_afterwards(corral, agents, pro
     agents.stop(agent)
     time.sleep(1.0)  # past the moment the task would have finished
     assert not (paths.SESSIONS_DIR / f"{agent.pid}.json").exists()
+
+
+def test_an_agent_redraws_its_screen_when_its_pane_is_resized(corral, agents, project, tmux, wait_for):
+    agent = agents.start("resizable", cwd=project("a"))
+    agents.type(agent, "/ask Bash: make deploy")
+    tmux("resize-window", "-t", tmux("display-message", "-p", "-t", agent.pane, "#{window_id}"), "-x", "70")
+
+    def redrawn():
+        lines = tmux("capture-pane", "-p", "-t", agent.pane).splitlines()
+        return "type y to allow" in lines[0] and lines[2] == "─" * 70
+
+    wait_for(redrawn, what="a redraw at the new width")

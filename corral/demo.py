@@ -121,16 +121,25 @@ def build(root: Path | None = None) -> World:
     world.create()
     world.seed_closed_sessions()
     corral = str(Path(sys.executable).with_name("corral"))
-    subprocess.run([corral, "--no-attach"], env=world.env, check=True, capture_output=True)
-    panes = {name: world.start_agent(name, folder, work) for name, folder, work in AGENTS}
-    end = time.time() + 10
-    while world.registered() < len(AGENTS) and time.time() < end:
-        time.sleep(0.1)
+    # No terminal for this inner launch: it's a machine call, so first-run setup must not start.
+    started = subprocess.run([corral, "--no-attach"], env=world.env, capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL)  # fmt: skip
+    if started.returncode != 0:
+        raise RuntimeError(
+            "corral didn't start in the demo world:\n" + (started.stderr or started.stdout).strip()
+        )
+    panes = {}
+    end = time.time() + 15
+    for n, (name, folder, work) in enumerate(AGENTS, 1):  # one at a time: the list follows start order
+        panes[name] = world.start_agent(name, folder, work)
+        while world.registered() < n and time.time() < end:
+            time.sleep(0.05)
     while "/ $" not in world.sidebar_screen() and time.time() < end:  # spend counted, sidebar drawn
         time.sleep(0.1)
     (world.root / "panes.json").write_text(json.dumps(panes))
     ctl = str(Path(sys.executable).with_name("corral-ctl"))
     subprocess.run([ctl, "goto", "1"], env=world.env, capture_output=True)  # open on session 1, like Alt+1
+    subprocess.run([ctl, "sidebar"], env=world.env, capture_output=True)  # keys go to the sidebar first
     subprocess.Popen(
         [sys.executable, "-m", "corral.demo", "direct", str(world.root)],
         env=world.env, start_new_session=True,
