@@ -4,6 +4,14 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Security
+
+- **Desktop notifications no longer build an AppleScript from their text.** GitHub notification texts include PR and issue titles, which anyone can write; a crafted title could run commands on macOS when its notification was shown. The text is now passed as plain arguments. Affects 0.1.0 with GitHub notifications on (the default when `gh` is logged in).
+
+### Fixed
+
+- Session names with `[` `]` (like `[WIP] fix login`) are shown exactly in dialogs; some (with `[/]`) used to crash the sidebar.
+
 ### Added
 
 - **Homebrew:** `brew tap 13Mai13/corral https://github.com/13Mai13/corral && brew install corral` (installs tmux and jq too).

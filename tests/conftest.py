@@ -43,6 +43,17 @@ exit 1
 """)
 (BIN / "tmux").chmod(0o755)
 
+# Fake desktop notifiers: tests never pop real notifications. Each call's arguments are
+# recorded, one per line, in NOTIFICATIONS (see the `notifications` fixture).
+NOTIFICATIONS = WORLD / "notifications.log"
+for notifier in ("osascript", "notify-send"):
+    (BIN / notifier).write_text(f"""#!{sys.executable}
+import json, sys
+with open({str(NOTIFICATIONS)!r}, "a") as f:
+    f.write(json.dumps([{notifier!r}, *sys.argv[1:]]) + "\\n")
+""")
+    (BIN / notifier).chmod(0o755)
+
 # A fake fzf, so pickers behave the same on every machine: it records the list it was
 # offered ($FAKE_FZF_LOG) and picks line $FAKE_FZF_PICK (1-based; 0 = Esc), printing what
 # real fzf would for the flags corral uses (--print-query, --expect).
@@ -368,3 +379,16 @@ def fake_gh(tmp_path):
         return {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "CORRAL_GH_POLL": "900"}
 
     return make
+
+
+@pytest.fixture
+def notifications():
+    """The desktop notifications sent during this test: a list of argument lists."""
+    start = NOTIFICATIONS.read_text().count("\n") if NOTIFICATIONS.exists() else 0
+
+    def sent() -> list[list[str]]:
+        if not NOTIFICATIONS.exists():
+            return []
+        return [json.loads(line) for line in NOTIFICATIONS.read_text().splitlines()[start:]]
+
+    return sent
