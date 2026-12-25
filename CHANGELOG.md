@@ -6,6 +6,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Changed
 
+- **Rows show the git branch and uncommitted changes:** `shop:fix-login*` (the branch only when it isn't main/master). git is asked in the background, at most every 10 seconds per folder, so a slow repo never freezes the sidebar.
 - **A working row says what the agent is doing:** `working 3m · Bash pytest -x`, `working 1m · Edit app.py`. The plugin now records each tool step's tool and a short detail (kept locally); update it with `corral plugin update`.
 - **Each row says its state and for how long:** `working 3m`, `asks 40s`, `done 12m`, `idle 2h`. Working time counts from the start of the task.
 - **A permission request is 🔴**, so it stands out from a finished task (🟡): the agent is blocked until you answer. The legend reads `🟢 work 🟡 done 🔴 asks ⚪ idle`.
