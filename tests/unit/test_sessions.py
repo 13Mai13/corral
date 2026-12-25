@@ -93,3 +93,17 @@ def test_how_long_reads_like_a_person_would_say_it():
         "0s", "12s", "59s", "1m", "1m", "59m", "1h", "1h", "23h", "1d", "2d",
     ]  # fmt: skip
     assert how_long(-5) == "0s"  # clock skew never shows negative time
+
+
+def test_what_an_agent_is_doing_reads_short():
+    from corral.sessions import activity
+
+    def pre(tool, detail):
+        return {"event": "PreToolUse", "tool": tool, "detail": detail}
+
+    assert activity(pre("Bash", "pytest -x tests/checkout")) == "Bash pytest -x tests/checkout"
+    assert activity(pre("Edit", "/home/me/shop/app.py")) == "Edit app.py"  # files: just the name
+    assert activity(pre("Bash", "git status\n  && git diff")) == "Bash git status && git diff"  # one line
+    assert activity(pre("Grep", None)) == "Grep"
+    assert activity({"event": "Stop"}) is None  # not running a tool
+    assert activity(None) is None

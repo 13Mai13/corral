@@ -179,6 +179,7 @@ class FakeAgent:
             self.draw(f"wants to run {tool} · type y to allow")
             return
         self.draw(f"working on: {line}")
+        self.event("PreToolUse", tool="Bash", detail=line)  # the step it runs, as the hook reports it
         self.progress()
         self.later(self.finish)
 

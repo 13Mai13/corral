@@ -149,7 +149,7 @@ Option still types `€`, `@` and the rest.
 ## How it works
 
 ```
- Claude Code ──hooks──▶ ~/.local/state/corral/events/<session>.json   (working / permission / finished)
+ Claude Code ──hooks──▶ ~/.local/state/corral/events/<session>.json   (working + current step / permission / finished)
  Claude Code ─────────▶ ~/.claude/sessions/<pid>.json                      (name, cwd, busy / idle)
  Claude Code ─────────▶ ~/.claude/projects/**/*.jsonl                      (token usage → $)
  gh api notifications ─▶ ~/.local/state/corral/ui.json  (every 15 min)    (reviews, comments, mentions)
@@ -160,6 +160,7 @@ Option still types `€`, `@` and the rest.
 ```
 
 - **Finding sessions.** Claude Code already keeps a file per running session in `~/.claude/sessions/`. Each is matched to its tmux pane by the process's tty.
+- **What it's doing.** For each tool step, the hook records the tool and a short detail (the command, file or pattern, cut to 120 characters) in that same file, so a working row can say `Bash pytest -x` or `Edit app.py`. It stays on your machine, and each session keeps only its latest event.
 - **Status.** The sidebar combines the busy/idle flag from that file with the plugin's latest hook event and the last time that session was on the stage while you were attached.
 - **Spend** is calculated, not fetched. Every assistant message in every transcript since **UTC midnight** is priced at Anthropic's API list prices, including subagents, `claude -p` runs and closed sessions. It covers input, output, 5-minute and 1-hour cache writes, cache reads, fast mode and web searches. Messages written to the transcript more than once are counted once. Files are read incrementally, so a refresh takes milliseconds.
 

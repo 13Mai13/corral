@@ -18,6 +18,7 @@ from .sessions import (
     SHELLS,
     WORKING,
     Session,
+    activity,
     attach_panes,
     attach_transcripts,
     derive_state,
@@ -70,6 +71,7 @@ def snapshot() -> World:
         s.state = derive_state(s.status, s.status_updated_at, event, seen)
         if s.state == WORKING:  # since it started; its transcript keeps moving while it works
             s.state_since = s.status_updated_at
+            s.doing = activity(event)
         s.pending_name = ui["renames"].get(s.pane.id)
         (inside if s.pane.session == CC else outside).append(s)
     inside = ordered(inside, ui.get("order", []))
