@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: sudo apt-get update -q && sudo apt-get install -yq tmux jq fzf
       - run: uv sync --locked
       - run: mkdir -p docs/frames
