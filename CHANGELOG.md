@@ -2,7 +2,7 @@
 
 All notable changes to corral. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-25
 
 The first release: a tmux sidebar for all your Claude Code sessions. Install it with `uv tool install corral-agents` (the package is `corral-agents` on PyPI; the command is `corral`).
 
