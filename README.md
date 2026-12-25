@@ -49,13 +49,20 @@ real sessions. Detach to leave (your tmux prefix, then `d`; `Ctrl-b d` by defaul
 
 ## Install
 
-Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf` and the [GitHub CLI](https://cli.github.com) (`gh`, for GitHub notifications).
+Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2 and `jq` (Homebrew installs both for you), and optionally `fzf` and the [GitHub CLI](https://cli.github.com) (`gh`, for GitHub notifications). The first way below uses [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv tool install corral-agents
 ```
 
-That puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
+Or with Homebrew, which also installs tmux and jq:
+
+```sh
+brew tap 13Mai13/corral https://github.com/13Mai13/corral
+brew install corral
+```
+
+Either way, that puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
 
 Install the Claude Code plugin. It's optional, but it's what makes "asking for
 permission" show up as 🟡:
@@ -228,6 +235,7 @@ Claude Code hooks.
 1. Set the new version in `pyproject.toml`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (a test keeps them equal), and describe it in `CHANGELOG.md` under `## [x.y.z]`.
 2. Merge that, then tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. The [Release workflow](https://github.com/13Mai13/corral/actions/workflows/release.yml) runs the tests, builds, installs that exact package on a clean machine and runs it, then **waits for a maintainer to approve** the `pypi` environment before uploading to PyPI, and creates the GitHub release.
+4. Once it's on PyPI, update the Homebrew formula: `uv run python scripts/update_formula.py`, then open a PR. The [Homebrew workflow](https://github.com/13Mai13/corral/actions/workflows/homebrew.yml) installs from it and runs corral.
 
 "Run workflow" on the Release workflow is a dry run: everything except the upload. Publishing uses PyPI trusted publishing, so no token is stored anywhere.
 

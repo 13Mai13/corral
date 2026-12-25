@@ -1,0 +1,37 @@
+name: Homebrew
+
+# Installs corral from Formula/corral.rb the way a user would (this repo as the tap),
+# then runs it. Runs when the formula changes, and from "Run workflow".
+on:
+  pull_request:
+    paths: [Formula/**, .github/workflows/homebrew.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  formula:
+    runs-on: ubuntu-latest  # Homebrew is preinstalled; macOS runners are often unavailable
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Put Homebrew on PATH
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Tap this repo, as a user would
+        run: |
+          brew tap 13Mai13/corral "$GITHUB_WORKSPACE"
+          brew tap-info 13Mai13/corral
+      - name: Install from the formula
+        run: brew install --build-from-source 13Mai13/corral/corral
+      - name: The formula's own test
+        run: brew test 13Mai13/corral/corral
+      - name: Run what was installed
+        run: |
+          corral --help
+          out=$(corral --demo --no-attach)
+          echo "$out"
+          world=$(echo "$out" | sed -n 's/.*demo world: //p')
+          tmux -S "$world/tmux/tmux-$(id -u)/default" kill-server
+      - name: brew audit
+        run: brew audit --formula 13Mai13/corral/corral
