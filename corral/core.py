@@ -319,7 +319,13 @@ def resume(session_id: str, directory: str, show: bool = True) -> str:
 
 
 def restore(entries: list[dict]) -> int:
-    """Resume a batch of sessions; the first one goes on stage."""
+    """Resume a batch of sessions in their saved order; the first one goes on stage.
+
+    The list is ordered by start time, but agents take different times to start, so the
+    restored order is written down as the arranged order (like Shift+J/K would)."""
+    ids = [e["id"] for e in entries]
+    with store.update() as ui:
+        ui["order"] = ids + [sid for sid in ui.get("order", []) if sid not in ids]
     n = 0
     for e in entries:
         if resume(e["id"], e["cwd"], show=n == 0):

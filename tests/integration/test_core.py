@@ -1,5 +1,6 @@
 """core against a real tmux server: discovery, the stage, moving between sessions."""
 
+import sys
 import time
 
 import pytest
@@ -238,3 +239,16 @@ def test_an_agent_redraws_its_screen_when_its_pane_is_resized(corral, agents, pr
         return "type y to allow" in lines[0] and lines[2] == "─" * 70
 
     wait_for(redrawn, what="a redraw at the new width")
+
+
+def test_restore_keeps_the_saved_order_even_when_sessions_start_at_different_speeds(
+    corral, project, monkeypatch, wait_for
+):
+    # The first session is slow to start (as a real agent can be), so it registers last.
+    slow_first = (f'sh -c \'case "$*" in *s-api*) sleep 1;; esac; exec "$0" -m corral.fakeagent "$@"\' '
+                  f"{sys.executable}")  # fmt: skip
+    monkeypatch.setenv("CORRAL_AGENT_CMD", slow_first)
+    last_time = [{"id": "s-api", "cwd": str(project("api"))}, {"id": "s-web", "cwd": str(project("web"))}]
+    core.restore(last_time)
+    wait_for(lambda: len(core.snapshot().sessions) == 2, what="both restored")
+    assert [s.session_id for s in core.snapshot().sessions] == ["s-api", "s-web"]
