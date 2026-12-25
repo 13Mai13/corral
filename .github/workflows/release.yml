@@ -1,13 +1,17 @@
 name: Release
 
-# A tag like v0.1.0 runs: tests → build → TestPyPI → install it from TestPyPI and run it →
-# PyPI (waits for a maintainer's approval in the `pypi` environment) → GitHub release.
-# "Run workflow" by hand does everything up to TestPyPI: a dry run, nothing reaches PyPI.
+# A tag like v0.1.0 runs: tests → build → install that exact wheel on a clean machine and
+# run it → PyPI (waits for a maintainer's approval in the `pypi` environment) → GitHub release.
+# "Run workflow" by hand is a dry run: everything except the upload.
+# (No TestPyPI step: the name `corral` there belongs to someone else.)
+# Pull requests that change this file get the same dry run.
 # Publishing uses PyPI trusted publishing: no password or token is stored anywhere.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  pull_request:  # a dry run whenever this workflow changes (uploads only ever happen for tags)
+    paths: [.github/workflows/release.yml]
 
 permissions:
   contents: read
@@ -44,46 +48,25 @@ jobs:
           name: dist
           path: dist/
 
-  testpypi:
+  try-it:
     needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/corral
-    permissions:
-      id-token: write  # trusted publishing
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          skip-existing: true  # dry runs can be repeated for the same version
-
-  try-testpypi:
-    needs: [build, testpypi]
     runs-on: ubuntu-latest
     steps:
       - uses: astral-sh/setup-uv@v6
       - run: sudo apt-get update -q && sudo apt-get install -yq tmux jq
-      - name: Install corral from TestPyPI (its dependencies from PyPI) and run it
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Install the exact wheel that will be published into a clean venv, and run it
         run: |
           uv venv /tmp/try
-          uv pip install --python /tmp/try/bin/python textual
-          for attempt in 1 2 3 4 5 6; do  # TestPyPI can take a minute to serve a new upload
-            uv pip install --python /tmp/try/bin/python --no-deps --index-url https://test.pypi.org/simple/ "corral==$VERSION" && break
-            sleep 20
-          done
-          /tmp/try/bin/corral --help
-          /tmp/try/bin/corral --demo --no-attach
+          uv pip install --python /tmp/try/bin/python dist/*.whl
+          cd / && /tmp/try/bin/corral --help && /tmp/try/bin/corral --demo --no-attach
 
   pypi:
     if: github.ref_type == 'tag'
-    needs: try-testpypi
+    needs: try-it
     runs-on: ubuntu-latest
     environment:
       name: pypi  # protected: a maintainer approves before anything is uploaded

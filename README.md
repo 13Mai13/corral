@@ -227,9 +227,9 @@ Claude Code hooks.
 
 1. Set the new version in `pyproject.toml`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (a test keeps them equal), and describe it in `CHANGELOG.md` under `## [x.y.z]`.
 2. Merge that, then tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. The [Release workflow](https://github.com/13Mai13/corral/actions/workflows/release.yml) runs the tests, builds, publishes to TestPyPI, installs it from there and runs it, then **waits for a maintainer to approve** the `pypi` environment before uploading to PyPI, and creates the GitHub release.
+3. The [Release workflow](https://github.com/13Mai13/corral/actions/workflows/release.yml) runs the tests, builds, installs that exact package on a clean machine and runs it, then **waits for a maintainer to approve** the `pypi` environment before uploading to PyPI, and creates the GitHub release.
 
-"Run workflow" on the Release workflow is a dry run up to TestPyPI. Publishing uses PyPI trusted publishing, so no token is stored anywhere.
+"Run workflow" on the Release workflow is a dry run: everything except the upload. Publishing uses PyPI trusted publishing, so no token is stored anywhere.
 
 ## License
 
