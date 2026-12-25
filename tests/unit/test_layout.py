@@ -34,3 +34,32 @@ def test_a_collapsed_group_hides_its_sessions_but_not_that_they_need_you():
     assert names(rows) == ["[shop]", "[notes]", "notes 1", "notes 2"]
     shop = rows[0]
     assert (shop.collapsed, shop.count, shop.needs_you) == (True, 2, 1)
+
+
+def st(name, folder, state):
+    return SimpleNamespace(display_name=name, cwd=f"/work/{folder}", state=state,
+                           needs_you=state in ("permission", "waiting"), pinned=False)  # fmt: skip
+
+
+MIXED = [
+    st("a", "shop", "working"),
+    st("b", "shop", "permission"),
+    st("c", "notes", "idle"),
+    st("d", "notes", "waiting"),
+]
+
+
+def test_filters_show_only_matching_sessions_keeping_their_numbers():
+    needs = layout(MIXED, grouped=False, collapsed=set(), show="needs you")
+    assert [(r.session.display_name, r.number) for r in needs] == [("b", 2), ("d", 4)]
+    assert [r.session.display_name for r in layout(MIXED, False, set(), show="working")] == ["a"]
+    assert [r.session.display_name for r in layout(MIXED, False, set(), show="idle")] == [
+        "c",
+        "d",
+    ]  # idle and done
+    assert len(layout(MIXED, False, set(), show="all")) == 4
+
+
+def test_filters_apply_inside_groups_and_drop_empty_groups():
+    rows = layout(MIXED, grouped=True, collapsed=set(), show="working")
+    assert names(rows) == ["[shop]", "a"]

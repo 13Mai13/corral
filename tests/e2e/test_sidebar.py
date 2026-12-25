@@ -360,3 +360,25 @@ def test_pinned_sessions_get_their_own_group_when_grouped(corral_app, agents, pr
     app.press("s")
     wait_for(lambda: "📌 pinned · 1" in app.screen(), what="a pinned group")
     assert row_order(app, "📌 pinned", "▾ shop", "▾ notes")[0] == "📌 pinned"  # the pinned group comes first
+
+
+def test_shift_f_filters_to_who_needs_you_and_says_so(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("calm", cwd=project("a"))
+    asking = agents.start("asking", cwd=project("b"))
+    agents.start("other", cwd=project("c"))
+    agents.type(asking, "/ask Bash: make deploy")
+    wait_for(lambda: "🔴" in row_of(app, "asking"), what="the permission request")
+    app.press("F")
+    wait_for(lambda: "showing: needs you · 1 of 3" in app.screen(), what="the filter named on screen")
+    assert "asking" in app.screen() and "calm" not in app.screen() and "other" not in app.screen()
+    app.press("F", "F", "F")  # back round to everything
+    wait_for(lambda: "calm" in app.screen() and "showing:" not in app.screen(), what="everything again")
+
+
+def test_a_filter_with_no_matches_says_so(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("calm", cwd=project("a"))
+    wait_for(lambda: "calm" in app.screen(), what="listed")
+    app.press("F")  # needs you: nobody does
+    wait_for(lambda: "nobody needs you right now" in app.screen(), what="a message instead of a blank list")

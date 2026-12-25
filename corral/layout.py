@@ -34,8 +34,24 @@ def group_of(session) -> str:
     return os.path.basename(session.cwd.rstrip("/")) or session.cwd
 
 
-def layout(sessions: list, grouped: bool, collapsed: set[str]) -> list[Item | Group]:
-    items = [Item(s, n) for n, s in enumerate(sessions, 1)]
+# Status filters (Shift+F cycles through them). "idle" covers idle and done.
+SHOWS = ["all", "needs you", "working", "idle"]
+
+
+def shown(session, show: str) -> bool:
+    state = getattr(session, "state", "")
+    return {
+        "all": True,
+        "needs you": state in ("permission", "waiting"),
+        "working": state == "working",
+        "idle": state in ("idle", "waiting"),
+    }.get(show, True)
+
+
+def layout(sessions: list, grouped: bool, collapsed: set[str], show: str = "all") -> list[Item | Group]:
+    """Rows to draw. Numbers are each session's place in the whole order, so a filter or a
+    group never changes what Alt+N means."""
+    items = [Item(s, n) for n, s in enumerate(sessions, 1) if shown(s, show)]
     if not grouped:
         return list(items)
     groups: dict[str, list[Item]] = {}
