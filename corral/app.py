@@ -16,7 +16,7 @@ from . import core, friendly, github, keys, paths, recover, store
 from .cost import CostTracker
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, ago, read_claude_sessions
 
-ICONS = {WORKING: "🟢", PERMISSION: "🟡", WAITING: "🟡", IDLE: "⚪"}
+ICONS = {WORKING: "🟢", PERMISSION: "🔴", WAITING: "🟡", IDLE: "⚪"}  # 🔴: blocked until you answer
 ROW_HEIGHT = 2
 THRESHOLDS = (80, 95)
 
@@ -321,7 +321,9 @@ class Sidebar(App):
         yield Static(id="header")
         yield Rows()
         yield Static(
-            Text.assemble(("🟢 working ", "grey70"), ("🟡 needs you ", "grey70"), ("⚪ idle", "grey70")),
+            Text.assemble(
+                ("🟢 work ", "grey70"), ("🟡 done ", "grey70"), ("🔴 asks ", "grey70"), ("⚪ idle", "grey70")
+            ),
             id="legend",
         )
         yield Static(self.HINT, id="hint")

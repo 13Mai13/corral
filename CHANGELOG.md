@@ -2,6 +2,12 @@
 
 All notable changes to corral. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **A permission request is 🔴**, so it stands out from a finished task (🟡): the agent is blocked until you answer. The legend reads `🟢 work 🟡 done 🔴 asks ⚪ idle`.
+
 ## [0.1.1] - 2026-12-25
 
 ### Security

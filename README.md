@@ -23,7 +23,8 @@ the stage, so the sidebar never moves.
 - **Every live session in one list**, in the order you started them, so session 3 stays session 3 until you move it (`Shift+J` / `Shift+K`).
 - **Status at a glance**
   - 🟢 working: pecking away
-  - 🟡 waiting for you: it finished since you last looked, or it's asking for permission (clucking)
+  - 🔴 asking for permission: it's blocked until you answer (clucking loudly)
+  - 🟡 done: it finished since you last looked
   - ⚪ idle: roosting
 
   Waiting rows are highlighted, not moved.
@@ -65,7 +66,7 @@ brew install corral
 Either way, that puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
 
 Install the Claude Code plugin. It's optional, but it's what makes "asking for
-permission" show up as 🟡:
+permission" show up as 🔴:
 
 ```sh
 corral plugin install

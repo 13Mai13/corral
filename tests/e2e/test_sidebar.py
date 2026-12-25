@@ -190,3 +190,17 @@ def test_a_session_name_with_brackets_is_shown_exactly_and_does_not_crash(
     app.press("x")
     wait_for(lambda: f"Close “{name}”?" in app.screen(), what="the close dialog with the exact name")
     assert not friendly.CRASH_LOG.exists() or "MarkupError" not in friendly.CRASH_LOG.read_text()
+
+
+def row_of(app, name):
+    """The sidebar's first line for a session (icon and name)."""
+    return next((line for line in app.screen().splitlines() if name in line), "")
+
+
+def test_a_permission_request_looks_different_from_a_finished_task(corral_app, agents, project, wait_for):
+    app = corral_app()
+    asking = agents.start("asking", cwd=project("a"))
+    agents.start("other", cwd=project("b"))
+    agents.type(asking, "/ask Bash: rm -rf build")
+    wait_for(lambda: "🔴" in row_of(app, "asking"), what="a red icon for the permission request")
+    assert "🔴 asks" in app.screen() and "⚪ idle" in app.screen()  # the whole legend fits
