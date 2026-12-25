@@ -2,7 +2,7 @@
 
 All notable changes to corral. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-25
 
 ### Security
 
@@ -30,4 +30,5 @@ The first release: a tmux sidebar for all your Claude Code sessions. Install it 
 - **`corral setup`, `corral doctor`, `corral plugin`, `corral uninstall`:** first-run setup, health checks with fixes, the Claude Code hooks, and a clean uninstall that never stops a running agent.
 - **The Claude Code plugin** (`corral@corral`) that reports when a session asks for permission.
 
+[0.1.1]: https://github.com/13Mai13/corral/releases/tag/v0.1.1
 [0.1.0]: https://github.com/13Mai13/corral/releases/tag/v0.1.0

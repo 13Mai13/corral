@@ -1,6 +1,6 @@
 {
   "name": "corral",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Tells the corral sidebar when a Claude Code session is working, asking for permission or finished",
   "author": { "name": "Maialen Berrondo" },
   "homepage": "https://github.com/13Mai13/corral"
