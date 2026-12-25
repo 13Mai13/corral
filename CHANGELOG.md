@@ -4,6 +4,14 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **`v` previews a session:** its screen in a popup, refreshed every second, without changing the stage. Any key closes it.
+
+### Security
+
+- Popup titles can't run tmux formats: a session name containing `#(…)` used to be able to run a command when shown in a popup title.
+
 ### Changed
 
 - **A working row says what the agent is doing:** `working 3m · Bash pytest -x`, `working 1m · Edit app.py`. The plugin now records each tool step's tool and a short detail (kept locally); update it with `corral plugin update`.

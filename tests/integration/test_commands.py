@@ -104,3 +104,27 @@ def test_without_claude_code_corral_says_how_to_install_it(command):
     )
     result = command("corral", "--no-attach", env={**os.environ, "PATH": path})
     assert result.returncode == 1 and "Claude Code" in result.stderr
+
+
+def test_preview_shows_an_agents_screen_live_and_closes_on_a_key(
+    command, corral, agents, project, tmux, wait_for
+):
+    import shlex
+    import sys
+    from pathlib import Path
+
+    agent = agents.start("deployer", cwd=project("infra"), work=30)  # stays on each step long enough to see
+    agents.type(agent, "/ask Bash: terraform apply")
+    ctl = shlex.quote(str(Path(sys.executable).with_name("corral-ctl")))
+    viewer = tmux("new-window", "-d", "-t", "corral:", "-P", "-F", "#{pane_id}", "sh", "-c",
+                  f"{ctl} preview {agent.pane}; echo PREVIEW-CLOSED; sleep 30")  # fmt: skip
+
+    def shown():
+        return tmux("capture-pane", "-p", "-t", viewer)
+
+    wait_for(lambda: "terraform apply · type y to allow" in shown(), what="the agent's screen in the preview")
+    agents.type(agent, "y")  # the agent moves on…
+    wait_for(lambda: "allowed; carrying on" in shown(), what="the preview to follow it live")
+    tmux("send-keys", "-t", viewer, "q")
+    wait_for(lambda: "PREVIEW-CLOSED" in shown(), what="the preview to close on a key")
+    assert core.snapshot().stage is None or core.snapshot().stage.id != agent.pane  # the stage didn't change

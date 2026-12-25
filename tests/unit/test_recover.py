@@ -139,3 +139,7 @@ def test_moved_swaps_and_clamps_at_the_ends():
 def test_shift_j_k_move_sessions():
     assert keys.action_for("J") == "move_down"
     assert keys.action_for("K") == "move_up"
+
+
+def test_v_previews_the_selected_session():
+    assert keys.action_for("v") == "preview"
