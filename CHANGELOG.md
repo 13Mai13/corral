@@ -6,6 +6,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- **Group by folder:** `Shift+G` groups sessions under folder headers (`▾ shop · 2`); `Space` on a header folds it. A folded header still counts who needs you (`▸ shop · 2 · 1 needs you`), and `Tab` unfolds a group to reach them. Remembered across restarts.
 - **`v` previews a session:** its screen in a popup, refreshed every second, without changing the stage. Any key closes it.
 
 ### Security

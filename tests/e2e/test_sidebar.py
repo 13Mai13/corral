@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -292,3 +293,50 @@ def test_a_slow_git_never_makes_the_sidebar_wait(corral_app, agents, project, wa
             slowest = max(slowest, time.time() - start)
     assert slowest < 1.0, f"the sidebar took {slowest:.1f} s to answer a key"  # …never after git
     assert calls.exists() and "status" in calls.read_text()  # the sidebar did ask the slow git
+
+
+def grouped_app(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("api", cwd=project("shop"))
+    agents.start("notes one", cwd=project("notes"))
+    tests = agents.start("tests", cwd=project("shop"))
+    wait_for(lambda: "tests" in app.screen(), what="all listed")
+    app.press("G")
+    wait_for(lambda: "▾ shop · 2" in app.screen() and "▾ notes · 1" in app.screen(), what="folder headers")
+    return app, tests
+
+
+def test_shift_g_groups_sessions_by_folder(corral_app, agents, project, wait_for):
+    app, _ = grouped_app(corral_app, agents, project, wait_for)
+    assert row_order(app, "▾ shop", "api", "tests", "▾ notes", "notes one") == [
+        "▾ shop", "api", "tests", "▾ notes", "notes one",
+    ]  # fmt: skip
+
+
+def test_space_on_a_header_collapses_the_group_but_shows_who_needs_you(corral_app, agents, project, wait_for):
+    app, tests = grouped_app(corral_app, agents, project, wait_for)
+    agents.type(tests, "/ask Bash: make deploy")
+    app.press("k", "Space")  # up from "api" to the shop header, then collapse it
+    wait_for(
+        lambda: "▸ shop · 2 · 1 needs you" in app.screen(),
+        what="a collapsed header that counts who needs you",
+    )
+    assert "api" not in app.screen() and "notes one" in app.screen()
+
+
+def test_tab_to_a_session_that_needs_you_opens_its_collapsed_group(corral_app, agents, project, wait_for):
+    app, tests = grouped_app(corral_app, agents, project, wait_for)
+    app.press("k", "Space")  # fold "shop"
+    wait_for(lambda: "▸ shop · 2" in app.screen(), what="shop folded")
+    agents.type(tests, "/ask Bash: make deploy")
+    wait_for(lambda: "1 needs you" in app.screen(), what="the folded header to count it")
+    app.press("Tab")
+    wait_for(
+        lambda: "▾ shop · 2" in app.screen() and "tests" in app.screen(), what="shop unfolded at 'tests'"
+    )
+
+
+def test_grouping_is_remembered_when_the_sidebar_restarts(corral_app, agents, project, tmux, wait_for):
+    app, _ = grouped_app(corral_app, agents, project, wait_for)
+    tmux("respawn-pane", "-k", "-t", app.sidebar, str(Path(sys.executable).with_name("corral-sidebar")))
+    wait_for(lambda: "▾ shop · 2" in app.screen(), what="still grouped after a restart")

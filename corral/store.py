@@ -19,7 +19,9 @@ def _empty() -> dict[str, Any]:
         "open": [],
         "last_open": [],
         "order": [],
-        "gh": {},  # GitHub notifications: items, opened, notified, checked_at
+        "gh": {},
+        "grouped": False,  # sidebar grouped by folder (G)
+        "collapsed": [],  # folder groups folded away  # GitHub notifications: items, opened, notified, checked_at
     }
 
 

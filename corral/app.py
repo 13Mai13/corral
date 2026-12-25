@@ -15,6 +15,7 @@ from textual.widgets import Input, Label, Static
 from . import core, friendly, github, gitstate, keys, paths, recover, store
 from .cost import CostTracker
 from .gitstate import label
+from .layout import Group, Item, group_of, layout
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, how_long, read_claude_sessions
 
 STATE_WORDS = {  # what the row's second line says, and its colour
@@ -53,12 +54,18 @@ def notify_mac(title: str, text: str) -> None:
 
 
 class Rows(Static):
-    """The session list. Drawn as text so a refresh never moves the cursor."""
+    """The session list. Drawn as text so a refresh never moves the cursor.
+
+    Rows are sessions, or folder headers when grouped (see layout.py). `pos` is the row
+    under the cursor; `cursor` and `set_cursor` speak in sessions (their place in the order)."""
 
     def __init__(self) -> None:
         super().__init__(id="rows")
         self.sessions: list[Session] = []
-        self.cursor = 0
+        self.rows: list[Item | Group] = []
+        self.pos = 0
+        self.grouped = False
+        self.collapsed: set[str] = set()
         self.stage_id: str | None = None
         self.costs: dict[str, float] = {}
         self.search = ""
@@ -66,38 +73,77 @@ class Rows(Static):
     def set_data(self, sessions: list[Session], stage_id: str | None, costs: dict[str, float]) -> None:
         cur = self.current
         self.sessions, self.stage_id, self.costs = sessions, stage_id, costs
-        if cur:  # keep the cursor on the same session when rows come and go
-            ids = [s.pane_id for s in sessions]
-            if cur.pane_id in ids:
-                self.cursor = ids.index(cur.pane_id)
-        self.cursor = max(0, min(self.cursor, len(sessions) - 1))
+        self.relayout(keep=cur)
+
+    def relayout(self, keep: Session | None = None) -> None:
+        """Rebuild the rows, keeping the cursor on the same session (or header) when it's still there."""
+        held = self.rows[self.pos] if 0 <= self.pos < len(self.rows) else None
+        self.rows = layout(self.sessions, self.grouped, self.collapsed)
+        target = None
+        if keep is not None:
+            target = next(
+                (
+                    i
+                    for i, r in enumerate(self.rows)
+                    if isinstance(r, Item) and r.session.pane_id == keep.pane_id
+                ),
+                None,
+            )
+        elif isinstance(held, Group):
+            target = next(
+                (i for i, r in enumerate(self.rows) if isinstance(r, Group) and r.name == held.name), None
+            )
+        if target is not None:
+            self.pos = target
+        self.pos = max(0, min(self.pos, len(self.rows) - 1))
         self.refresh()
 
     @property
     def current(self) -> Session | None:
-        return self.sessions[self.cursor] if 0 <= self.cursor < len(self.sessions) else None
+        row = self.rows[self.pos] if 0 <= self.pos < len(self.rows) else None
+        return row.session if isinstance(row, Item) else None
+
+    @property
+    def current_group(self) -> Group | None:
+        row = self.rows[self.pos] if 0 <= self.pos < len(self.rows) else None
+        return row if isinstance(row, Group) else None
+
+    @property
+    def cursor(self) -> int:
+        """The selected session's place in the order; on a header, just before its first session."""
+        for row in self.rows[self.pos :]:
+            if isinstance(row, Item):
+                return row.number - 1 - (0 if row is self.rows[self.pos] else 1)
+        return len(self.sessions) - 1
 
     def move(self, d: int, wrap: bool = True) -> None:
-        if self.sessions:
-            n = len(self.sessions)
-            self.cursor = (self.cursor + d) % n if wrap else max(0, min(self.cursor + d, n - 1))
+        if self.rows:
+            n = len(self.rows)
+            self.pos = (self.pos + d) % n if wrap else max(0, min(self.pos + d, n - 1))
             self.refresh()
 
     def set_cursor(self, i: int) -> None:
-        if self.sessions:
-            self.cursor = max(0, min(i, len(self.sessions) - 1))
-            self.refresh()
+        """Select session i (its place in the order), opening its group if it was collapsed."""
+        if not self.sessions:
+            return
+        s = self.sessions[max(0, min(i, len(self.sessions) - 1))]
+        self.collapsed.discard(group_of(s))
+        self.relayout(keep=s)
+
+    def toggle_group(self, name: str) -> None:
+        self.collapsed.symmetric_difference_update({name})
+        self.relayout()
 
     @property
     def page(self) -> int:
-        """How many rows fit on screen."""
+        """How many sessions fit on screen."""
         return max(self.size.height // ROW_HEIGHT, 1)
 
     def is_match(self, s: Session) -> bool:
         return keys.matches(self.search, s.display_name, os.path.basename(s.cwd))
 
     def find(self, step: int, start: int | None = None) -> int | None:
-        """Index of the next row matching the search, wrapping."""
+        """Index of the next session matching the search, wrapping."""
         n = len(self.sessions)
         start = self.cursor if start is None else start
         for k in range(1, n + 1):
@@ -105,6 +151,9 @@ class Rows(Static):
             if self.is_match(self.sessions[i]):
                 return i
         return None
+
+    def heights(self) -> list[int]:
+        return [ROW_HEIGHT if isinstance(r, Item) else 1 for r in self.rows]
 
     def render(self) -> Text:
         w = max(self.size.width, 10)
@@ -116,51 +165,76 @@ class Rows(Static):
             )
             return out
         now = time.time()
-        for i, s in enumerate(self.sessions):
-            on_stage = s.pane_id == self.stage_id
-            selected = i == self.cursor
-            row_style = "on grey30" if selected else ("on #1d2b3a" if on_stage else "")
-            name_style = "bold yellow" if s.needs_you else ("bold cyan" if on_stage else "")
-            l1 = Text(style=row_style)
-            l1.append("▶" if on_stage else " ", style="bold cyan")
-            l1.append(f"{i + 1:>2} ", style="grey62")
-            l1.append(ICONS.get(s.state, "⚪") + " ")
-            name = s.display_name[: max(w - 7, 3)]
-            if self.search and self.is_match(s):
-                name_style = (name_style + " underline").strip()
-            l1.append(name, style=name_style)
-            l1.pad_right(w - l1.cell_len)
-            l1.truncate(w)
-            l2 = Text(style=row_style)
-            l2.append("      ")
-            word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
-            l2.append(f"{word} {how_long(now - s.state_since)} · ", style=style)
-            if s.doing:  # while working, what it's doing matters more than spend and folder
-                l2.append(s.doing, style="grey70")
+        for i, row in enumerate(self.rows):
+            if isinstance(row, Group):
+                out.append_text(self.render_group(row, i == self.pos, w))
             else:
-                cost = self.costs.get(s.session_id, 0.0)
-                if cost >= 0.005:
-                    l2.append(f"${cost:,.2f} · ", style="grey70")
-                l2.append(label(os.path.basename(s.cwd) or s.cwd, s.git), style="grey50")
-                if s.shell_running:
-                    l2.append(" · shell", style="grey50")
-            l2.pad_right(w - l2.cell_len)
-            l2.truncate(w)
-            out.append_text(l1)
-            out.append("\n")
-            out.append_text(l2)
-            out.append("\n")
+                out.append_text(self.render_session(row, i == self.pos, w, now))
+        return out
+
+    def render_group(self, g: Group, selected: bool, w: int) -> Text:
+        line = Text(style="on grey30" if selected else "")
+        line.append(("▸ " if g.collapsed else "▾ ") + g.name, style="bold grey85")
+        line.append(f" · {g.count}", style="grey58")
+        if g.collapsed and g.needs_you:
+            line.append(f" · {g.needs_you} needs you", style="bold yellow")
+        line.pad_right(w - line.cell_len)
+        line.truncate(w)
+        line.append("\n")
+        return line
+
+    def render_session(self, item: Item, selected: bool, w: int, now: float) -> Text:
+        s = item.session
+        on_stage = s.pane_id == self.stage_id
+        row_style = "on grey30" if selected else ("on #1d2b3a" if on_stage else "")
+        name_style = "bold yellow" if s.needs_you else ("bold cyan" if on_stage else "")
+        l1 = Text(style=row_style)
+        l1.append("▶" if on_stage else " ", style="bold cyan")
+        l1.append(f"{item.number:>2} ", style="grey62")
+        l1.append(ICONS.get(s.state, "⚪") + " ")
+        name = s.display_name[: max(w - 7, 3)]
+        if self.search and self.is_match(s):
+            name_style = (name_style + " underline").strip()
+        l1.append(name, style=name_style)
+        l1.pad_right(w - l1.cell_len)
+        l1.truncate(w)
+        l2 = Text(style=row_style)
+        l2.append("      ")
+        word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
+        l2.append(f"{word} {how_long(now - s.state_since)} · ", style=style)
+        if s.doing:  # while working, what it's doing matters more than spend and folder
+            l2.append(s.doing, style="grey70")
+        else:
+            cost = self.costs.get(s.session_id, 0.0)
+            if cost >= 0.005:
+                l2.append(f"${cost:,.2f} · ", style="grey70")
+            l2.append(label(os.path.basename(s.cwd) or s.cwd, s.git), style="grey50")
+            if s.shell_running:
+                l2.append(" · shell", style="grey50")
+        l2.pad_right(w - l2.cell_len)
+        l2.truncate(w)
+        out = Text()
+        out.append_text(l1)
+        out.append("\n")
+        out.append_text(l2)
+        out.append("\n")
         return out
 
     def on_click(self, event: events.Click) -> None:
         off = event.get_content_offset(self)
         if off is None:
             return
-        i = off.y // ROW_HEIGHT
-        if 0 <= i < len(self.sessions):
-            self.cursor = i
-            self.refresh()
-            self.app.action_open()
+        y = off.y
+        for i, h in enumerate(self.heights()):
+            if y < h:
+                self.pos = i
+                self.refresh()
+                if self.current_group:
+                    self.toggle_group(self.current_group.name)
+                else:
+                    self.app.action_open()
+                return
+            y -= h
 
 
 class Prompt(ModalScreen[str | None]):
@@ -230,6 +304,7 @@ HELP = """\
  b          back to previous
  n          new session
  v          preview (stage stays)
+ G          group by folder on/off
  u          recover closed
  g          GitHub: reviews, comments
  r          rename
@@ -340,6 +415,8 @@ class Sidebar(App):
             yield FindLine()
 
     def on_mount(self) -> None:
+        ui = store.load()
+        self.rows.grouped, self.rows.collapsed = bool(ui.get("grouped")), set(ui.get("collapsed") or [])
         w = core.snapshot()
         if core.adopt(w):
             time.sleep(0.2)
@@ -564,7 +641,22 @@ class Sidebar(App):
             self.tick()  # the cursor follows the session
 
     def do_open(self) -> None:
-        self.action_open()
+        g = self.rows.current_group
+        if g:  # on a folder header: fold or unfold it
+            self.rows.toggle_group(g.name)
+            self._save_grouping()
+        else:
+            self.action_open()
+
+    def do_group(self) -> None:
+        self.rows.grouped = not self.rows.grouped
+        self.rows.relayout(keep=self.rows.current)
+        self._save_grouping()
+
+    def _save_grouping(self) -> None:
+        with store.update() as ui:
+            ui["grouped"] = self.rows.grouped
+            ui["collapsed"] = sorted(self.rows.collapsed)
 
     def do_open_full(self) -> None:
         self.action_open_full()
