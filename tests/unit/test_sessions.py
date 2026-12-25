@@ -84,3 +84,26 @@ def test_display_name_prefers_given_names_then_title():
     assert _s(name="Auto pick", name_source="auto", title="Other").display_name == "Auto pick"
     assert _s(name="proj-c2", name_source="derived").display_name == "proj-c2"
     assert _s(name="Luna", name_source="user", pending_name="Luna 2").display_name == "Luna 2"
+
+
+def test_how_long_reads_like_a_person_would_say_it():
+    from corral.sessions import how_long
+
+    assert [how_long(s) for s in (0, 12, 59, 60, 61, 3599, 3600, 5400, 86399, 86400, 200000)] == [
+        "0s", "12s", "59s", "1m", "1m", "59m", "1h", "1h", "23h", "1d", "2d",
+    ]  # fmt: skip
+    assert how_long(-5) == "0s"  # clock skew never shows negative time
+
+
+def test_what_an_agent_is_doing_reads_short():
+    from corral.sessions import activity
+
+    def pre(tool, detail):
+        return {"event": "PreToolUse", "tool": tool, "detail": detail}
+
+    assert activity(pre("Bash", "pytest -x tests/checkout")) == "Bash pytest -x tests/checkout"
+    assert activity(pre("Edit", "/home/me/shop/app.py")) == "Edit app.py"  # files: just the name
+    assert activity(pre("Bash", "git status\n  && git diff")) == "Bash git status && git diff"  # one line
+    assert activity(pre("Grep", None)) == "Grep"
+    assert activity({"event": "Stop"}) is None  # not running a tool
+    assert activity(None) is None

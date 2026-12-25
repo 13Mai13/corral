@@ -16,7 +16,9 @@ from . import paths, store, tmux
 from .sessions import (
     PERMISSION,
     SHELLS,
+    WORKING,
     Session,
+    activity,
     attach_panes,
     attach_transcripts,
     derive_state,
@@ -65,11 +67,17 @@ def snapshot() -> World:
         if not s.pane:
             continue
         seen = ui["seen"].get(s.session_id, math.inf)  # first sighting counts as seen
-        s.state = derive_state(s.status, s.status_updated_at, read_event(s.session_id), seen)
+        event = read_event(s.session_id)
+        s.state = derive_state(s.status, s.status_updated_at, event, seen)
+        if s.state == WORKING:  # since it started; its transcript keeps moving while it works
+            s.state_since = s.status_updated_at
+            s.doing = activity(event)
         s.pending_name = ui["renames"].get(s.pane.id)
         (inside if s.pane.session == CC else outside).append(s)
     inside = ordered(inside, ui.get("order", []))
     attach_transcripts(inside)
+    for s in inside:  # done / idle: since the last activity
+        s.state_since = s.state_since or s.last_active
     return World(panes=panes, sessions=inside, outside=outside, ui=ui)
 
 

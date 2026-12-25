@@ -23,10 +23,11 @@ the stage, so the sidebar never moves.
 - **Every live session in one list**, in the order you started them, so session 3 stays session 3 until you move it (`Shift+J` / `Shift+K`).
 - **Status at a glance**
   - 🟢 working: pecking away
-  - 🟡 waiting for you: it finished since you last looked, or it's asking for permission (clucking)
+  - 🔴 asking for permission: it's blocked until you answer (clucking loudly)
+  - 🟡 done: it finished since you last looked
   - ⚪ idle: roosting
 
-  Waiting rows are highlighted, not moved.
+  Each row also says for how long: `working 3m`, `asks 40s`, `done 12m`, `idle 2h`. Waiting rows are highlighted, not moved.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
 - **Today's spend.** The header shows `$spent / $cap` with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
 - **New sessions.** `n` opens a picker of your recent Claude folders (plus the subfolders of `CORRAL_PROJECT_DIRS`). To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.
@@ -65,7 +66,7 @@ brew install corral
 Either way, that puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
 
 Install the Claude Code plugin. It's optional, but it's what makes "asking for
-permission" show up as 🟡:
+permission" show up as 🔴:
 
 ```sh
 corral plugin install
@@ -148,7 +149,7 @@ Option still types `€`, `@` and the rest.
 ## How it works
 
 ```
- Claude Code ──hooks──▶ ~/.local/state/corral/events/<session>.json   (working / permission / finished)
+ Claude Code ──hooks──▶ ~/.local/state/corral/events/<session>.json   (working + current step / permission / finished)
  Claude Code ─────────▶ ~/.claude/sessions/<pid>.json                      (name, cwd, busy / idle)
  Claude Code ─────────▶ ~/.claude/projects/**/*.jsonl                      (token usage → $)
  gh api notifications ─▶ ~/.local/state/corral/ui.json  (every 15 min)    (reviews, comments, mentions)
@@ -159,6 +160,7 @@ Option still types `€`, `@` and the rest.
 ```
 
 - **Finding sessions.** Claude Code already keeps a file per running session in `~/.claude/sessions/`. Each is matched to its tmux pane by the process's tty.
+- **What it's doing.** For each tool step, the hook records the tool and a short detail (the command, file or pattern, cut to 120 characters) in that same file, so a working row can say `Bash pytest -x` or `Edit app.py`. It stays on your machine, and each session keeps only its latest event.
 - **Status.** The sidebar combines the busy/idle flag from that file with the plugin's latest hook event and the last time that session was on the stage while you were attached.
 - **Spend** is calculated, not fetched. Every assistant message in every transcript since **UTC midnight** is priced at Anthropic's API list prices, including subagents, `claude -p` runs and closed sessions. It covers input, output, 5-minute and 1-hour cache writes, cache reads, fast mode and web searches. Messages written to the transcript more than once are counted once. Files are read incrementally, so a refresh takes milliseconds.
 
