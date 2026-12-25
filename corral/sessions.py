@@ -29,6 +29,7 @@ class Session:
     pending_name: str | None = None
     title: str = ""  # Claude's ai-title from the transcript
     last_active: float = 0.0  # seconds; latest of the session file and the transcript
+    state_since: float = 0.0  # seconds; when the session entered its current state
     cost_today: float = 0.0
     extra: dict = field(default_factory=dict)
 
@@ -257,6 +258,15 @@ def moved(ids: list[str], sid: str, step: int) -> list[str]:
     pos = max(0, min(ids.index(sid) + step, len(out)))
     out.insert(pos, sid)
     return out
+
+
+def how_long(seconds: float) -> str:
+    """A duration the way you'd say it: 12s, 3m, 2h, 1d (rounded down, never negative)."""
+    s = int(max(seconds, 0))
+    for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
+        if s >= size:
+            return f"{s // size}{unit}"
+    return f"{s}s"
 
 
 def ago(ts: float, now: float) -> str:

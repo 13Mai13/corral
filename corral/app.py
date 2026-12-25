@@ -14,8 +14,14 @@ from textual.widgets import Input, Label, Static
 
 from . import core, friendly, github, keys, paths, recover, store
 from .cost import CostTracker
-from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, ago, read_claude_sessions
+from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, how_long, read_claude_sessions
 
+STATE_WORDS = {  # what the row's second line says, and its colour
+    PERMISSION: ("asks", "red"),
+    WORKING: ("working", "green"),
+    WAITING: ("done", "yellow"),
+    IDLE: ("idle", "grey58"),
+}
 ICONS = {WORKING: "🟢", PERMISSION: "🔴", WAITING: "🟡", IDLE: "⚪"}  # 🔴: blocked until you answer
 ROW_HEIGHT = 2
 THRESHOLDS = (80, 95)
@@ -126,12 +132,8 @@ class Rows(Static):
             l1.truncate(w)
             l2 = Text(style=row_style)
             l2.append("      ")
-            if s.state == PERMISSION:
-                l2.append("asks permission · ", style="yellow")
-            elif s.state == WORKING:
-                l2.append("working · ", style="green")
-            else:
-                l2.append(f"{ago(s.last_active, now)} · ", style="grey58")
+            word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
+            l2.append(f"{word} {how_long(now - s.state_since)} · ", style=style)
             cost = self.costs.get(s.session_id, 0.0)
             if cost >= 0.005:
                 l2.append(f"${cost:,.2f} · ", style="grey70")
