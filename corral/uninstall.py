@@ -66,7 +66,7 @@ def run(p: dict, keep_plugin: bool, keep_state: bool) -> int:
         plugin.uninstall(Probe().run)
     if not keep_state:
         shutil.rmtree(paths.STATE_DIR, ignore_errors=True)
-    print("🐓 Done. To remove the program itself: `uv tool uninstall corral` (or pipx / brew).")
+    print("🐓 Done. To remove the program itself: `uv tool uninstall corral-agents` (or pipx / brew).")
     if p["move"]:
         print(f"   Your running sessions are in tmux session `{KEEP_SESSION}`: tmux attach -t {KEEP_SESSION}")
     return 0

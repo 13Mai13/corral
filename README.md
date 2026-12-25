@@ -10,9 +10,9 @@ today against your daily cap.
 No more hunting through terminal tabs for the one agent that's been waiting on
 you for twenty minutes. Everyone's in the corral. 🐓
 
-![corral: four agents in the sidebar, one asking permission, allowed with y; a session closed and brought back with u](docs/demo.gif)
+![corral: four agents in the sidebar, one asking permission, allowed with y; a session closed and brought back with u](https://github.com/13Mai13/corral/raw/main/docs/demo.gif)
 
-<sub>This is `corral --demo`: fake agents, no Claude Code needed. Rendered in CI from [`docs/demo.tape`](docs/demo.tape) (Actions → Demo GIF).</sub>
+<sub>This is `corral --demo`: fake agents, no Claude Code needed. Rendered in CI from [`docs/demo.tape`](https://github.com/13Mai13/corral/blob/main/docs/demo.tape) (Actions → Demo GIF).</sub>
 
 It's built on tmux, but you don't need to know tmux to use it. Each session lives
 in its own hidden tmux window (its own little coop). Opening one swaps it onto
@@ -39,7 +39,7 @@ the stage, so the sidebar never moves.
 ## Try it
 
 ```sh
-uvx --from git+https://github.com/13Mai13/corral corral --demo
+uvx --from corral-agents corral --demo
 ```
 
 The demo runs corral with four fake agents in a throwaway world: one working, one asking for
@@ -52,7 +52,7 @@ real sessions. Detach to leave (your tmux prefix, then `d`; `Ctrl-b d` by defaul
 Requires macOS (Linux should work, minus the notifications), tmux ≥ 3.2, [uv](https://docs.astral.sh/uv/), `jq`, and optionally `fzf` and the [GitHub CLI](https://cli.github.com) (`gh`, for GitHub notifications).
 
 ```sh
-uv tool install git+https://github.com/13Mai13/corral
+uv tool install corral-agents
 ```
 
 That puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
@@ -68,7 +68,7 @@ corral plugin install
 The plugin only affects Claude sessions started after you install it; `corral plugin status`
 lists the ones that aren't reporting yet, and `corral plugin update` gets the latest version.
 
-To update: `uv tool upgrade corral`, then run `corral` again (it re-applies the keys).
+To update: `uv tool upgrade corral-agents`, then run `corral` again (it re-applies the keys).
 
 <details>
 <summary>From a git clone (for hacking on it)</summary>
@@ -87,7 +87,7 @@ claude plugin install corral@corral
 
 ```sh
 corral uninstall          # shows what it will do and asks first
-uv tool uninstall corral
+uv tool uninstall corral-agents
 ```
 
 Running agents are moved to a plain tmux session (`tmux attach -t claude`) first, so nothing stops.
@@ -159,7 +159,7 @@ Option still types `€`, `@` and the rest.
 
 It only counts Claude Code on **this machine**. If your API key is also used by
 scripts, evals or another laptop, the real spend is higher. Prices are in
-[`corral/cost.py`](corral/cost.py); update them when they change.
+[`corral/cost.py`](https://github.com/13Mai13/corral/blob/main/corral/cost.py); update them when they change.
 
 ## Settings
 
@@ -213,16 +213,24 @@ already exists, break the code on purpose and check that the test fails.
 
 `uv run corral-ctl status` prints what the sidebar sees, as text.
 
-Layout: [`app.py`](corral/app.py) is the sidebar, [`core.py`](corral/core.py) the tmux moves,
-[`sessions.py`](corral/sessions.py) discovery and status, [`recover.py`](corral/recover.py) closed
-sessions and the last open set, [`cost.py`](corral/cost.py) spend, [`github.py`](corral/github.py)
-GitHub notifications, [`keys.py`](corral/keys.py) the sidebar keymap, [`launch.py`](corral/launch.py)
-the `corral` command, [`ctl.py`](corral/ctl.py) the commands tmux keys and popups call,
-[`doctor.py`](corral/doctor.py), [`setup.py`](corral/setup.py), [`plugin.py`](corral/plugin.py) and
-[`uninstall.py`](corral/uninstall.py) the subcommands, [`friendly.py`](corral/friendly.py) crash
-handling, [`fakeagent.py`](corral/fakeagent.py) the Claude stand-in, and [`plugin/`](plugin) the
+Layout: [`app.py`](https://github.com/13Mai13/corral/blob/main/corral/app.py) is the sidebar, [`core.py`](https://github.com/13Mai13/corral/blob/main/corral/core.py) the tmux moves,
+[`sessions.py`](https://github.com/13Mai13/corral/blob/main/corral/sessions.py) discovery and status, [`recover.py`](https://github.com/13Mai13/corral/blob/main/corral/recover.py) closed
+sessions and the last open set, [`cost.py`](https://github.com/13Mai13/corral/blob/main/corral/cost.py) spend, [`github.py`](https://github.com/13Mai13/corral/blob/main/corral/github.py)
+GitHub notifications, [`keys.py`](https://github.com/13Mai13/corral/blob/main/corral/keys.py) the sidebar keymap, [`launch.py`](https://github.com/13Mai13/corral/blob/main/corral/launch.py)
+the `corral` command, [`ctl.py`](https://github.com/13Mai13/corral/blob/main/corral/ctl.py) the commands tmux keys and popups call,
+[`doctor.py`](https://github.com/13Mai13/corral/blob/main/corral/doctor.py), [`setup.py`](https://github.com/13Mai13/corral/blob/main/corral/setup.py), [`plugin.py`](https://github.com/13Mai13/corral/blob/main/corral/plugin.py) and
+[`uninstall.py`](https://github.com/13Mai13/corral/blob/main/corral/uninstall.py) the subcommands, [`friendly.py`](https://github.com/13Mai13/corral/blob/main/corral/friendly.py) crash
+handling, [`fakeagent.py`](https://github.com/13Mai13/corral/blob/main/corral/fakeagent.py) the Claude stand-in, and [`plugin/`](https://github.com/13Mai13/corral/tree/main/plugin) the
 Claude Code hooks.
+
+### Releasing
+
+1. Set the new version in `pyproject.toml`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (a test keeps them equal), and describe it in `CHANGELOG.md` under `## [x.y.z]`.
+2. Merge that, then tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The [Release workflow](https://github.com/13Mai13/corral/actions/workflows/release.yml) runs the tests, builds, installs that exact package on a clean machine and runs it, then **waits for a maintainer to approve** the `pypi` environment before uploading to PyPI, and creates the GitHub release.
+
+"Run workflow" on the Release workflow is a dry run: everything except the upload. Publishing uses PyPI trusted publishing, so no token is stored anywhere.
 
 ## License
 
-[MIT](LICENSE). Happy herding! 🐓
+[MIT](https://github.com/13Mai13/corral/blob/main/LICENSE). Happy herding! 🐓
