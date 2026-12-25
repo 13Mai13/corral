@@ -32,6 +32,7 @@ KEYMAP: dict[str, str] = {
     "u": "recover",
     "g": "github",
     "v": "preview",
+    "G": "group",
     "/": "search",
     "?": "help",
     "escape": "cancel",

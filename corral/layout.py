@@ -1,0 +1,45 @@
+"""How the sidebar lays out sessions: a flat list, or grouped by folder with collapsible groups.
+
+Pure: the sidebar draws whatever rows this returns, and the cursor moves over them.
+"""
+
+import os
+from dataclasses import dataclass
+
+
+@dataclass
+class Item:
+    """A session row. `number` is its place in the session order (Alt+N, goto N)."""
+
+    session: object
+    number: int
+
+
+@dataclass
+class Group:
+    """A folder header: how many sessions it has and how many need you."""
+
+    name: str
+    count: int
+    needs_you: int
+    collapsed: bool
+
+
+def group_of(session) -> str:
+    return os.path.basename(session.cwd.rstrip("/")) or session.cwd
+
+
+def layout(sessions: list, grouped: bool, collapsed: set[str]) -> list[Item | Group]:
+    items = [Item(s, n) for n, s in enumerate(sessions, 1)]
+    if not grouped:
+        return list(items)
+    groups: dict[str, list[Item]] = {}
+    for item in items:  # groups in the order their first session appears
+        groups.setdefault(group_of(item.session), []).append(item)
+    rows: list[Item | Group] = []
+    for name, members in groups.items():
+        folded = name in collapsed
+        rows.append(Group(name, len(members), sum(1 for m in members if m.session.needs_you), folded))
+        if not folded:
+            rows.extend(members)
+    return rows
