@@ -252,3 +252,21 @@ def test_restore_keeps_the_saved_order_even_when_sessions_start_at_different_spe
     core.restore(last_time)
     wait_for(lambda: len(core.snapshot().sessions) == 2, what="both restored")
     assert [s.session_id for s in core.snapshot().sessions] == ["s-api", "s-web"]
+
+
+def test_a_pinned_session_becomes_number_one_and_alt_1_opens_it(corral, agents, project):
+    agents.start("first", cwd=project("a"))
+    third = agents.start("third", cwd=project("c"))
+    agents.start("second", cwd=project("b"))
+    core.toggle_pin(core.snapshot(), third.session_id)
+    assert names(core.snapshot())[0] == "third"
+    core.goto_index(core.snapshot(), 1)
+    assert core.snapshot().stage.id == third.pane
+
+
+def test_pinning_again_unpins(corral, agents, project):
+    agents.start("first", cwd=project("a"))
+    second = agents.start("second", cwd=project("b"))
+    core.toggle_pin(core.snapshot(), second.session_id)
+    core.toggle_pin(core.snapshot(), second.session_id)
+    assert names(core.snapshot()) == ["first", "second"]

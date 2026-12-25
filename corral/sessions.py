@@ -31,6 +31,7 @@ class Session:
     last_active: float = 0.0  # seconds; latest of the session file and the transcript
     state_since: float = 0.0  # seconds; when the session entered its current state
     doing: str | None = None  # the tool step it's running, e.g. "Bash pytest -x"
+    pinned: bool = False  # pinned to the top (s)
     git: object = None  # gitstate.GitState of its folder (looked up by the sidebar, not by commands)
     cost_today: float = 0.0
     extra: dict = field(default_factory=dict)
@@ -246,10 +247,20 @@ def attach_transcripts(sessions: list[Session]) -> None:
         s.last_active = max(s.last_active, last)
 
 
-def ordered(sessions: list[Session], order: list[str]) -> list[Session]:
-    """Sessions in the order you arranged them; ones you never moved follow, oldest first."""
+def ordered(sessions: list[Session], order: list[str], pins: list[str] | None = None) -> list[Session]:
+    """Pinned sessions first (in the order they were pinned), then the order you arranged;
+    ones you never moved follow, oldest first."""
+    pinned = {sid: i for i, sid in enumerate(pins or [])}
     rank = {sid: i for i, sid in enumerate(order or [])}
-    return sorted(sessions, key=lambda s: (rank.get(s.session_id, len(rank)), s.started_at, s.pid))
+    return sorted(
+        sessions,
+        key=lambda s: (
+            pinned.get(s.session_id, len(pinned)),
+            rank.get(s.session_id, len(rank)),
+            s.started_at,
+            s.pid,
+        ),
+    )
 
 
 def moved(ids: list[str], sid: str, step: int) -> list[str]:

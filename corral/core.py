@@ -74,7 +74,10 @@ def snapshot() -> World:
             s.doing = activity(event)
         s.pending_name = ui["renames"].get(s.pane.id)
         (inside if s.pane.session == CC else outside).append(s)
-    inside = ordered(inside, ui.get("order", []))
+    inside = ordered(inside, ui.get("order", []), ui.get("pins", []))
+    pins = set(ui.get("pins", []))
+    for s in inside:
+        s.pinned = s.session_id in pins
     attach_transcripts(inside)
     for s in inside:  # done / idle: since the last activity
         s.state_since = s.state_since or s.last_active
@@ -131,6 +134,16 @@ def move_session(world: World, session_id: str, step: int) -> None:
     with store.update() as ui:
         ui["order"] = ids
     world.ui["order"] = ids
+
+
+def toggle_pin(world: World, session_id: str) -> bool:
+    """Pin a session to the top (or unpin it). Returns whether it's pinned now."""
+    with store.update() as ui:
+        pins = [p for p in ui.get("pins", []) if p != session_id]
+        pinned = session_id not in ui.get("pins", [])
+        ui["pins"] = pins + [session_id] if pinned else pins
+    world.ui["pins"] = ui["pins"]
+    return pinned
 
 
 def goto_index(world: World, n: int) -> None:

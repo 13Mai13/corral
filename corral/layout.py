@@ -25,7 +25,12 @@ class Group:
     collapsed: bool
 
 
+PINNED = "📌 pinned"
+
+
 def group_of(session) -> str:
+    if getattr(session, "pinned", False):
+        return PINNED
     return os.path.basename(session.cwd.rstrip("/")) or session.cwd
 
 

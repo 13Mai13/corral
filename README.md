@@ -119,6 +119,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `f` | open it full screen (sidebar hidden) |
 | `Tab` / `Shift+Tab` | next / previous session waiting for you |
 | `b` | back to the previous session |
+| `s` | pin the session to the top (📌), or unpin it; pinned ones are 1, 2… so `Alt+1` reaches them |
 | `Shift+G` | group sessions by folder (on/off); `Space` on a folder header folds or unfolds it |
 | `v` | preview the selected session's screen (live) without putting it on stage |
 | `n` | new session |
