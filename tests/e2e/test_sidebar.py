@@ -138,7 +138,7 @@ def test_a_session_asking_permission_says_so_in_the_sidebar(corral_app, agents, 
     agent = agents.start("deploy", cwd=project("infra"))
     wait_for(lambda: "deploy" in app.screen(), what="the session listed")
     agents.type(agent, "/ask Bash: terraform apply")
-    wait_for(lambda: "asks permission" in app.screen(), what="the row to say it asks permission")
+    wait_for(lambda: second_line(app, "deploy").startswith("      asks "), what="the row to say it asks")
 
 
 def test_the_sidebar_keeps_its_width_when_the_window_is_resized(corral_app, agents, project, tmux, wait_for):
@@ -204,3 +204,38 @@ def test_a_permission_request_looks_different_from_a_finished_task(corral_app, a
     agents.type(asking, "/ask Bash: rm -rf build")
     wait_for(lambda: "🔴" in row_of(app, "asking"), what="a red icon for the permission request")
     assert "🔴 asks" in app.screen() and "⚪ idle" in app.screen()  # the whole legend fits
+
+
+def second_line(app, name):
+    """The line under a session's name: its state, for how long, spend and folder."""
+    lines = app.screen().splitlines()
+    i = next((i for i, line in enumerate(lines) if name in line), None)
+    return lines[i + 1] if i is not None and i + 1 < len(lines) else ""
+
+
+def test_each_row_says_its_state_and_for_how_long(corral_app, agents, project, wait_for):
+    import re
+
+    app = corral_app()
+    asking = agents.start("asking", cwd=project("a"))
+    agents.start("resting", cwd=project("b"))
+    agents.type(asking, "/ask Bash: make deploy")
+    wait_for(lambda: re.search(r"asks \d+s ", second_line(app, "asking")), what="'asks <time>'")
+    wait_for(lambda: re.search(r"idle \d+s ", second_line(app, "resting")), what="'idle <time>'")
+
+
+def test_working_time_counts_from_the_start_of_the_task_not_the_last_message(
+    corral_app, agents, project, wait_for
+):
+    import re
+
+    app = corral_app()
+    busy = agents.start("busy", cwd=project("a"), work=30)
+    agents.type(busy, "a long task")  # it writes progress to its transcript every half second
+    time.sleep(4)
+
+    def seconds():
+        m = re.search(r"working (\d+)s ", second_line(app, "busy"))
+        return m and int(m.group(1))
+
+    assert wait_for(seconds, what="'working <time>'") >= 3

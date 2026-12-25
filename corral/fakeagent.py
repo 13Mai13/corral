@@ -179,7 +179,17 @@ class FakeAgent:
             self.draw(f"wants to run {tool} · type y to allow")
             return
         self.draw(f"working on: {line}")
+        self.progress()
         self.later(self.finish)
+
+    def progress(self) -> None:
+        """While working, write a step to the transcript every half second, as Claude does."""
+        if self.status != "busy" or self.asking:
+            return
+        self.append({"type": "system", "subtype": "progress", "content": "working…"})
+        timer = threading.Timer(0.5, self.progress)
+        timer.daemon = True
+        timer.start()
 
     def finish(self) -> None:
         self.append(reply())
