@@ -382,3 +382,16 @@ def test_a_filter_with_no_matches_says_so(corral_app, agents, project, wait_for)
     wait_for(lambda: "calm" in app.screen(), what="listed")
     app.press("F")  # needs you: nobody does
     wait_for(lambda: "nobody needs you right now" in app.screen(), what="a message instead of a blank list")
+
+
+def test_shift_s_sorts_who_needs_you_first_and_says_so(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("calm", cwd=project("a"))
+    agents.start("other", cwd=project("b"))
+    asking = agents.start("asking", cwd=project("c"))
+    agents.type(asking, "/ask Bash: make deploy")
+    wait_for(lambda: "🔴" in row_of(app, "asking"), what="the permission request")
+    app.press("S")
+    wait_for(lambda: "sorted: needs you first · S" in app.screen(), what="the sort named on screen")
+    assert row_order(app, "asking", "calm", "other")[0] == "asking"
+    assert " 3 " in row_of(app, "asking")  # still session 3: Alt+3 still means it
