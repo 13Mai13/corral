@@ -134,12 +134,15 @@ class Rows(Static):
             l2.append("      ")
             word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
             l2.append(f"{word} {how_long(now - s.state_since)} · ", style=style)
-            cost = self.costs.get(s.session_id, 0.0)
-            if cost >= 0.005:
-                l2.append(f"${cost:,.2f} · ", style="grey70")
-            l2.append(os.path.basename(s.cwd) or s.cwd, style="grey50")
-            if s.shell_running:
-                l2.append(" · shell", style="grey50")
+            if s.doing:  # while working, what it's doing matters more than spend and folder
+                l2.append(s.doing, style="grey70")
+            else:
+                cost = self.costs.get(s.session_id, 0.0)
+                if cost >= 0.005:
+                    l2.append(f"${cost:,.2f} · ", style="grey70")
+                l2.append(os.path.basename(s.cwd) or s.cwd, style="grey50")
+                if s.shell_running:
+                    l2.append(" · shell", style="grey50")
             l2.pad_right(w - l2.cell_len)
             l2.truncate(w)
             out.append_text(l1)

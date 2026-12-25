@@ -239,3 +239,10 @@ def test_working_time_counts_from_the_start_of_the_task_not_the_last_message(
         return m and int(m.group(1))
 
     assert wait_for(seconds, what="'working <time>'") >= 3
+
+
+def test_a_working_row_says_what_the_agent_is_doing(corral_app, agents, project, wait_for):
+    app = corral_app()
+    busy = agents.start("busy", cwd=project("a"), work=30)
+    agents.type(busy, "pytest -x tests")  # the fake agent runs it as a Bash step, as Claude would
+    wait_for(lambda: "Bash pytest -x" in second_line(app, "busy"), what="the current step on the row")
