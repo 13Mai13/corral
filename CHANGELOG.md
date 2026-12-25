@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to corral. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - unreleased
+
+The first release: a tmux sidebar for all your Claude Code sessions.
+
+### Added
+
+- **The sidebar:** every live session in one list with its status (working, asking permission, finished and waiting for you, idle), today's spend against a daily cap, and the session on stage next to it.
+- **Keys for a small split keyboard:** one press on the base layer in the sidebar, and `Alt` keys that work anywhere in corral (`Alt+Space` sidebar ⇄ stage, `Alt+Tab` next session that needs you…).
+- **Sessions:** start one in any folder (with Tab completion), rename, reorder (`Shift+J` / `Shift+K`), close, and bring closed ones back with `u`. After a reboot, corral offers to reopen what was open.
+- **GitHub:** review requests, comments and mentions every 15 minutes, with a badge, desktop notifications and a list (`g`) that can start a Claude session on a pull request.
+- **`corral --demo`:** fake agents in a throwaway world, no Claude Code needed.
+- **`corral setup`, `corral doctor`, `corral plugin`, `corral uninstall`:** first-run setup, health checks with fixes, the Claude Code hooks, and a clean uninstall that never stops a running agent.
+- **The Claude Code plugin** (`corral@corral`) that reports when a session asks for permission.
+
+[0.1.0]: https://github.com/13Mai13/corral/releases/tag/v0.1.0

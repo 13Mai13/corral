@@ -1,0 +1,117 @@
+name: Release
+
+# A tag like v0.1.0 runs: tests → build → TestPyPI → install it from TestPyPI and run it →
+# PyPI (waits for a maintainer's approval in the `pypi` environment) → GitHub release.
+# "Run workflow" by hand does everything up to TestPyPI: a dry run, nothing reaches PyPI.
+# Publishing uses PyPI trusted publishing: no password or token is stored anywhere.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+    with:
+      ubuntu_only: true  # a missing macOS runner must not block a release
+
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - id: version
+        name: Read the version
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME doesn't match the version in pyproject.toml ($version)"; exit 1
+          fi
+      - name: The changelog has this version
+        run: grep -q "^## \[${{ steps.version.outputs.version }}\]" CHANGELOG.md || { echo "::error::add a CHANGELOG.md section for ${{ steps.version.outputs.version }}"; exit 1; }
+      - run: uv build
+      - name: PyPI can render the README
+        run: uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  testpypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/corral
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true  # dry runs can be repeated for the same version
+
+  try-testpypi:
+    needs: [build, testpypi]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update -q && sudo apt-get install -yq tmux jq
+      - name: Install corral from TestPyPI (its dependencies from PyPI) and run it
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          uv venv /tmp/try
+          uv pip install --python /tmp/try/bin/python textual
+          for attempt in 1 2 3 4 5 6; do  # TestPyPI can take a minute to serve a new upload
+            uv pip install --python /tmp/try/bin/python --no-deps --index-url https://test.pypi.org/simple/ "corral==$VERSION" && break
+            sleep 20
+          done
+          /tmp/try/bin/corral --help
+          /tmp/try/bin/corral --demo --no-attach
+
+  pypi:
+    if: github.ref_type == 'tag'
+    needs: try-testpypi
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi  # protected: a maintainer approves before anything is uploaded
+      url: https://pypi.org/p/corral
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Create the GitHub release with this version's changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          awk -v v="## [$VERSION]" 'index($0, v) == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" dist/* --title "corral $VERSION" --notes-file notes.md

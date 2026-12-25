@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "0 6 * * 1"  # Mondays: the macOS check, even in quiet weeks
   workflow_dispatch:  # "Run workflow" button, e.g. to try macOS on a branch
+  workflow_call:  # the release workflow runs these tests first
+    inputs:
+      ubuntu_only:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +33,7 @@ jobs:
         # GitHub often has no macOS machines free: those jobs wait 15 minutes, then get
         # cancelled. So PRs test on Ubuntu only (required to merge), and macOS runs once
         # (Python 3.13) on main, on Mondays and on demand. It's informational, not required.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "macos-latest"]') }}
+        os: ${{ (github.event_name == 'pull_request' || inputs.ubuntu_only) && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "macos-latest"]') }}
         python: ["3.12", "3.13"]
         exclude:
           - os: macos-latest
