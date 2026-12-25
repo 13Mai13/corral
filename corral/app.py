@@ -30,9 +30,19 @@ def bar(fraction: float, width: int) -> Text:
     return t
 
 
+# The script is fixed; title and text are passed as arguments, so text from outside (PR and
+# issue titles) can never become AppleScript. Never format them into the script itself.
+NOTIFY_SCRIPT = [
+    "-e", "on run argv",
+    "-e", 'display notification (item 2 of argv) with title (item 1 of argv) sound name "Submarine"',
+    "-e", "end run",
+]  # fmt: skip
+
+
 def notify_mac(title: str, text: str) -> None:
-    script = f'display notification "{text}" with title "{title}" sound name "Submarine"'
-    subprocess.Popen(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen(
+        ["osascript", *NOTIFY_SCRIPT, title, text], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
 
 
 class Rows(Static):
@@ -160,7 +170,7 @@ class Prompt(ModalScreen[str | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Label(self.title_text)
+            yield Label(self.title_text, markup=False)
             yield Input(value=self.value, id="in")
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
@@ -193,7 +203,7 @@ class Confirm(ModalScreen[bool]):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Label(self.text)
+            yield Label(self.text, markup=False)  # session names are text, never markup
             yield Label(f"[b]y[/b] {self.yes_label}   [b]n[/b] {self.no_label}")
 
     def action_yes(self) -> None:

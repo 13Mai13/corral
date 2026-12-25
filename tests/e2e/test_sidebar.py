@@ -176,3 +176,17 @@ def test_full_screen_on_the_empty_stage_stays_full_screen(corral_app, tmux, wait
     core.zoom(core.snapshot(), on=True)
     time.sleep(2.5)  # a couple of sidebar ticks
     assert core.is_zoomed(core.snapshot().sidebar.window)
+
+
+def test_a_session_name_with_brackets_is_shown_exactly_and_does_not_crash(
+    corral_app, agents, project, wait_for
+):
+    from corral import friendly
+
+    name = "[WIP] fix [/] login"
+    app = corral_app()
+    agents.start(name, cwd=project("a"))
+    wait_for(lambda: "[WIP]" in app.screen(), what="the session listed")
+    app.press("x")
+    wait_for(lambda: f"Close “{name}”?" in app.screen(), what="the close dialog with the exact name")
+    assert not friendly.CRASH_LOG.exists() or "MarkupError" not in friendly.CRASH_LOG.read_text()
