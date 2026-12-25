@@ -4,6 +4,14 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **`v` previews a session:** its screen in a popup, refreshed every second, without changing the stage. Any key closes it.
+
+### Security
+
+- Popup titles can't run tmux formats: a session name containing `#(…)` used to be able to run a command when shown in a popup title.
+
 ### Changed
 
 - **Rows show the git branch and uncommitted changes:** `shop:fix-login*` (the branch only when it isn't main/master). git is asked in the background, at most every 10 seconds per folder, so a slow repo never freezes the sidebar.

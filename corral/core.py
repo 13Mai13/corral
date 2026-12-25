@@ -216,11 +216,28 @@ def toggle_focus(world: World, active: str = "") -> None:
         focus_sidebar(world)
 
 
+def popup_title(text: str) -> str:
+    """A tmux popup title is a format, where `#(…)` runs a command: double every `#` so
+    session names (yours or Claude's generated ones) are only ever text."""
+    return f" {text.replace('#', '##')} "
+
+
 def open_popup(title: str, *ctl_args: str) -> None:
     import subprocess
 
     subprocess.Popen(
-        ["tmux", "display-popup", "-E", "-w", "80%", "-h", "70%", "-T", f" {title} ", *ctl_cmd(*ctl_args)],
+        [
+            "tmux",
+            "display-popup",
+            "-E",
+            "-w",
+            "80%",
+            "-h",
+            "70%",
+            "-T",
+            popup_title(title),
+            *ctl_cmd(*ctl_args),
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )

@@ -229,6 +229,7 @@ HELP = """\
  ⇧Tab       previous waiting
  b          back to previous
  n          new session
+ v          preview (stage stays)
  u          recover closed
  g          GitHub: reviews, comments
  r          rename
@@ -603,6 +604,11 @@ class Sidebar(App):
             self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
             return
         core.open_popup("GitHub", "github-popup")
+
+    def do_preview(self) -> None:
+        s = self.rows.current
+        if s:  # its screen in a popup; the stage stays as it is
+            core.open_popup(f"preview: {s.display_name}", "preview", s.pane_id)
 
     def do_recover(self) -> None:
         core.open_popup("recover a Claude session", "recover-popup")

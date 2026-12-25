@@ -248,6 +248,38 @@ def datetime_ts(iso: str) -> float:
         return 0.0
 
 
+def _preview(pane: str) -> int:
+    """A session's screen, refreshed every second, until any key. The stage doesn't change."""
+    import select
+    import termios
+    import tty
+
+    from . import tmux
+
+    w = core.snapshot()
+    s = w.by_pane(pane)
+    title = f"🐓 preview: {s.display_name if s else pane} · any key closes"
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd) if os.isatty(fd) else None
+    try:
+        if saved:
+            tty.setcbreak(fd)  # single key presses, no echo
+        while True:
+            screen = tmux.run("capture-pane", "-p", "-e", "-t", pane)
+            if not screen and not tmux.run("display-message", "-p", "-t", pane, "#{pane_id}").strip():
+                print("\n   That session has closed.")
+                time.sleep(1.5)
+                return 0
+            sys.stdout.write("\033[2J\033[H\033[2m" + title + "\033[0m\n\n" + screen.rstrip("\n"))
+            sys.stdout.flush()
+            if select.select([fd], [], [], 1.0)[0]:
+                os.read(fd, 64)
+                return 0
+    finally:
+        if saved:
+            termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+
+
 def _placeholder() -> int:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     print(
@@ -279,6 +311,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("n", type=int)
     c = sub.add_parser("cycle")
     c.add_argument("step", type=int)
+    pv = sub.add_parser("preview")
+    pv.add_argument("pane")
     t = sub.add_parser("toggle")
     t.add_argument("pane", nargs="?", default="")
     for name in (
@@ -307,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
         return _recover_popup()
     if args.cmd == "github-popup":
         return _github_popup()
+    if args.cmd == "preview":
+        return _preview(args.pane)
     if args.cmd == "status":
         return _status()
 

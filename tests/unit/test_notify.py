@@ -19,3 +19,13 @@ def test_notifications_pass_title_and_text_through_unchanged(notifications, wait
     app.notify_mac("Claude spend", "$240.00 of $300 today (80%)")
     sent = wait_for(notifications, what="the notification")
     assert sent[0][-2:] == ["Claude spend", "$240.00 of $300 today (80%)"]
+
+
+def test_a_popup_title_can_never_run_a_tmux_format():
+    from corral.core import popup_title
+
+    assert (
+        popup_title("preview: #(touch /tmp/pwned) #{pane_id}")
+        == " preview: ##(touch /tmp/pwned) ##{pane_id} "
+    )
+    assert popup_title("api rate limiter") == " api rate limiter "

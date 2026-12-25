@@ -119,6 +119,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `f` | open it full screen (sidebar hidden) |
 | `Tab` / `Shift+Tab` | next / previous session waiting for you |
 | `b` | back to the previous session |
+| `v` | preview the selected session's screen (live) without putting it on stage |
 | `n` | new session |
 | `u` | recover a closed session |
 | `g` | GitHub: review requests, comments, mentions |
