@@ -246,3 +246,49 @@ def test_a_working_row_says_what_the_agent_is_doing(corral_app, agents, project,
     busy = agents.start("busy", cwd=project("a"), work=30)
     agents.type(busy, "pytest -x tests")  # the fake agent runs it as a Bash step, as Claude would
     wait_for(lambda: "Bash pytest -x" in second_line(app, "busy"), what="the current step on the row")
+
+
+def test_a_row_shows_the_git_branch_and_uncommitted_changes(corral_app, agents, project, wait_for):
+    import subprocess
+
+    shop = project("shop")
+    for args in (["init", "-q", "-b", "main"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                 "--allow-empty", "-m", "start"], ["switch", "-q", "-c", "fix-login"]):  # fmt: skip
+        subprocess.run(["git", "-C", str(shop), *args], check=True, capture_output=True)
+    (shop / "login.py").write_text("# work in progress\n")
+    app = corral_app()
+    agents.start("login fix", cwd=shop)
+    wait_for(lambda: "shop:fix-login*" in second_line(app, "login fix"), what="branch and changes on the row")
+
+
+def test_a_slow_git_never_makes_the_sidebar_wait(corral_app, agents, project, wait_for, tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    slow = tmp_path / "slow-bin"
+    slow.mkdir()
+    calls = tmp_path / "git-calls.log"
+    (slow / "git").write_text(f'#!/bin/sh\necho "$@" >> {calls}\nsleep 2\nexec {shutil.which("git")} "$@"\n')
+    (slow / "git").chmod(0o755)
+    repos = []
+    for name in ("one", "two", "three"):
+        d = project(name)
+        subprocess.run(["git", "-C", str(d), "init", "-q"], check=True)
+        repos.append(d)
+    app = corral_app(env={**os.environ, "PATH": f"{slow}{os.pathsep}{os.environ['PATH']}"})
+    for i, d in enumerate(repos):
+        agents.start(f"agent {i}", cwd=d)
+    wait_for(lambda: "agent 2" in app.screen(), what="all three listed")
+    slowest, until = 0.0, time.time() + 12  # across a git refresh (the cache lasts 10 s)
+    while time.time() < until:
+        for key, answered in (
+            ("x", lambda: "Close “agent 0”?" in app.screen()),  # keys the sidebar
+            ("n", lambda: "Close “" not in app.screen()),
+        ):  # must answer at once…
+            start = time.time()
+            app.press(key)
+            wait_for(answered, timeout=10, what=f"the answer to {key}")
+            slowest = max(slowest, time.time() - start)
+    assert slowest < 1.0, f"the sidebar took {slowest:.1f} s to answer a key"  # …never after git
+    assert calls.exists() and "status" in calls.read_text()  # the sidebar did ask the slow git

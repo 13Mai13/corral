@@ -27,7 +27,7 @@ the stage, so the sidebar never moves.
   - 🟡 done: it finished since you last looked
   - ⚪ idle: roosting
 
-  Each row also says for how long: `working 3m`, `asks 40s`, `done 12m`, `idle 2h`. Waiting rows are highlighted, not moved.
+  The folder shows its git branch when it isn't `main`/`master`, and `*` for uncommitted changes: `shop:fix-login*`. Each row also says for how long: `working 3m`, `asks 40s`, `done 12m`, `idle 2h`. Waiting rows are highlighted, not moved.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
 - **Today's spend.** The header shows `$spent / $cap` with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
 - **New sessions.** `n` opens a picker of your recent Claude folders (plus the subfolders of `CORRAL_PROJECT_DIRS`). To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.

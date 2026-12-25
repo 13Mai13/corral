@@ -12,8 +12,9 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import core, friendly, github, keys, paths, recover, store
+from . import core, friendly, github, gitstate, keys, paths, recover, store
 from .cost import CostTracker
+from .gitstate import label
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, how_long, read_claude_sessions
 
 STATE_WORDS = {  # what the row's second line says, and its colour
@@ -140,7 +141,7 @@ class Rows(Static):
                 cost = self.costs.get(s.session_id, 0.0)
                 if cost >= 0.005:
                     l2.append(f"${cost:,.2f} · ", style="grey70")
-                l2.append(os.path.basename(s.cwd) or s.cwd, style="grey50")
+                l2.append(label(os.path.basename(s.cwd) or s.cwd, s.git), style="grey50")
                 if s.shell_running:
                     l2.append(" · shell", style="grey50")
             l2.pad_right(w - l2.cell_len)
@@ -306,6 +307,7 @@ class Sidebar(App):
     def __init__(self) -> None:
         super().__init__()
         self.crashed: BaseException | None = None
+        self.git_busy = False  # a refresh_git worker is running
         self.tracker = CostTracker(paths.PROJECTS_DIR)
         self.ever_claude: set[str] = set()
         self.world: core.World | None = None
@@ -357,6 +359,12 @@ class Sidebar(App):
 
     def tick(self) -> None:
         w = core.snapshot()
+        for s in w.sessions:  # from the cache only: git is asked in the background (refresh_git)
+            s.git = gitstate.cached(s.cwd)
+        stale = sorted({s.cwd for s in w.sessions if gitstate.stale(s.cwd)})
+        if stale and not self.git_busy:
+            self.git_busy = True
+            self.refresh_git(stale)
         self.ever_claude |= {s.pane_id for s in w.sessions}
         core.cleanup(w, self.ever_claude)
         if not w.stage or (w.stage.role == "placeholder" and w.sessions):
@@ -434,6 +442,15 @@ class Sidebar(App):
             ),
             done,
         )
+
+    @work(thread=True, group="git")
+    def refresh_git(self, folders: list[str]) -> None:
+        """Ask git about these folders, off the UI thread (a slow repo must never freeze the keys)."""
+        try:
+            for cwd in folders:
+                gitstate.git_state(cwd)
+        finally:
+            self.git_busy = False
 
     @work(thread=True, exclusive=True)
     def refresh_cost(self) -> None:
