@@ -356,6 +356,36 @@ def resume(session_id: str, directory: str, show: bool = True) -> str:
     return new_session(directory, resume=session_id, show=show)
 
 
+def restart(world: World, pane_id: str, timeout: float = 10.0) -> str:
+    """Stop an agent and start it again on the same conversation (claude --resume), in the
+    same folder and the same place in the list, back on stage if it was. Returns the new pane."""
+    s = world.by_pane(pane_id)
+    if s is None:
+        return ""
+    on_stage = bool(world.stage and world.stage.id == pane_id)
+    ids = [x.session_id for x in world.sessions]
+    with store.update() as ui:  # its place doesn't depend on when the new process starts
+        ui["order"] = ids + [sid for sid in ui.get("order", []) if sid not in ids]
+    kill(pane_id)
+    # resume() won't start a session that's still running, so wait for the old process to go.
+    end = time.time() + timeout
+    while _alive(s.pid) and time.time() < end:
+        time.sleep(0.05)
+    if _alive(s.pid):  # it won't go: never run two copies of one conversation
+        return ""
+    return new_session(s.cwd, resume=s.session_id, show=on_stage)
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def restore(entries: list[dict]) -> int:
     """Resume a batch of sessions in their saved order; the first one goes on stage.
 
