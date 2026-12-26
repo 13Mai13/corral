@@ -8,9 +8,9 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 - **Sort modes (`Shift+S`):** needs you first, most recent activity, highest spend, or your own order. Pinned sessions stay on top, numbers stay with their session, and the legend line shows the sort.
 - **Status filters (`Shift+F`):** show only who needs you, who's working, or who's idle or done. The legend line shows the filter (`showing: needs you · 2 of 9 · F`), so a filtered list never looks like everything. Numbers don't change.
+- **Pin sessions (`s`):** pinned sessions go to the top with 📌 (in their own group when grouped), and take the first numbers, so `Alt+1` always reaches your first pinned session. Remembered across restarts.
 - **CONTRIBUTING.md:** setup, the three test layers and the isolated test world, how to write tests here, pull requests, and how to report a security problem privately.
 - **Terminals** section in the README: the Option-as-Alt setting per macOS terminal, and which are tested.
-- **Pin sessions (`s`):** pinned sessions go to the top with 📌 (in their own group when grouped), and take the first numbers, so `Alt+1` always reaches your first pinned session. Remembered across restarts.
 
 ## [0.2.0] - 2026-12-25
 
