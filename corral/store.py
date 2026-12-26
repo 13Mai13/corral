@@ -4,7 +4,9 @@ import fcntl
 import json
 import os
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from itertools import count
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from .paths import STATE_DIR, UI_FILE
@@ -28,30 +30,45 @@ def _empty() -> dict[str, Any]:
     }
 
 
-def _keep_broken(text: str) -> None:
-    """A state file that isn't valid JSON gets replaced on the next save; keep a copy first
-    (once per broken content) so nothing is lost silently."""
-    backup = UI_FILE.with_name("ui.json.broken")
+def _keep_broken(raw: bytes) -> None:
+    """Keep one complete copy of each damaged state file, even if two readers race."""
+    for n in count():
+        backup = UI_FILE.with_name("ui.json.broken" + (f".{n}" if n else ""))
+        if not backup.exists():
+            with NamedTemporaryFile(dir=STATE_DIR) as tmp:
+                tmp.write(raw)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+                # Publish the finished copy without replacing another reader's backup.
+                with suppress(FileExistsError):
+                    os.link(tmp.name, backup)
+        if backup.read_bytes() == raw:
+            return
+
+
+def _read() -> dict[str, Any]:
     try:
-        if not backup.exists() or backup.read_text() != text:
-            backup.write_text(text)
-    except OSError:
-        pass
+        raw = UI_FILE.read_bytes()
+    except FileNotFoundError:
+        return _empty()
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    base = _empty()
+    if isinstance(data, dict):
+        base.update(data)
+    else:
+        _keep_broken(raw)
+    return base
 
 
 def load() -> dict[str, Any]:
+    """The sidebar can still display defaults if reading or backing up fails."""
     try:
-        text = UI_FILE.read_text()
+        return _read()
     except OSError:
         return _empty()
-    try:
-        data = json.loads(text)
-    except ValueError:
-        _keep_broken(text)
-        return _empty()
-    base = _empty()
-    base.update(data if isinstance(data, dict) else {})
-    return base
 
 
 @contextmanager
@@ -60,7 +77,7 @@ def update() -> Generator[dict[str, Any]]:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     with open(STATE_DIR / "ui.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        data = load()
+        data = _read()  # A read or backup failure must stop the write.
         yield data
         tmp = UI_FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps(data))

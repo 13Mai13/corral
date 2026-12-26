@@ -10,6 +10,10 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 - **Status filters (`Shift+F`):** show only who needs you, who's working, or who's idle or done. The legend line shows the filter (`showing: needs you · 2 of 9 · F`), so a filtered list never looks like everything. Numbers don't change.
 - **Pin sessions (`s`):** pinned sessions go to the top with 📌 (in their own group when grouped), and take the first numbers, so `Alt+1` always reaches your first pinned session. Remembered across restarts.
 
+### Fixed
+
+- Damaged sidebar state is saved byte for byte in `ui.json.broken` (then `.broken.1`, `.broken.2`, …). If corral can't read or back up `ui.json`, it leaves the original in place.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
