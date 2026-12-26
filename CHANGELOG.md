@@ -6,6 +6,8 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- **CONTRIBUTING.md:** setup, the three test layers and the isolated test world, how to write tests here, pull requests, and how to report a security problem privately.
+- **Terminals** section in the README: the Option-as-Alt setting per macOS terminal, and which are tested.
 - **Pin sessions (`s`):** pinned sessions go to the top with 📌 (in their own group when grouped), and take the first numbers, so `Alt+1` always reaches your first pinned session. Remembered across restarts.
 
 ## [0.2.0] - 2026-12-25
