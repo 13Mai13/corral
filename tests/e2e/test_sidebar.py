@@ -412,3 +412,13 @@ def test_shift_r_restarts_an_agent_on_the_same_conversation(corral_app, agents, 
         return any(s.session_id == sid and s.pid != stuck.pid for s in core.snapshot().sessions)
 
     wait_for(restarted, what="the same conversation in a new process")
+
+
+def test_c_clones_the_selected_session(corral_app, agents, project, wait_for):
+    import os
+
+    app = corral_app(env={**os.environ, "CORRAL_AGENT_CMD": f"{sys.executable} -m corral.fakeagent"})
+    agents.start("api fix", cwd=project("shop"))
+    wait_for(lambda: "api fix" in app.screen(), what="listed")
+    app.press("c")
+    wait_for(lambda: "api fix 2" in app.screen(), what="the clone in the list")

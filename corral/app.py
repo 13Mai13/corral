@@ -324,6 +324,8 @@ HELP = """\
  G          group by folder on/off
  s          pin to the top / unpin
  R          restart (same conversation)
+
+ c          clone: new agent, same folder
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
  u          recover closed
@@ -690,6 +692,12 @@ class Sidebar(App):
         """Off the UI thread: restart waits for the old process to exit (up to 10 s)."""
         if self.world and not core.restart(self.world, pane):
             self.call_from_thread(self.flash, f"{name} didn't stop in time; not restarted", style="red")
+
+    def do_clone(self) -> None:
+        s = self.rows.current
+        if s and self.world:
+            core.clone(self.world, s.pane_id)
+            self.tick()
 
     def do_pin(self) -> None:
         s = self.rows.current

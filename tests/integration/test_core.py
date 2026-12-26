@@ -302,3 +302,17 @@ def test_restart_never_starts_a_second_copy_if_the_old_one_wont_exit(corral, age
     time.sleep(1)
     running = [s.session_id for s in core.read_claude_sessions()]
     assert running.count(sid) == 1  # still just the old one, on its way out
+
+
+def test_cloning_starts_a_new_agent_in_the_same_folder_with_a_numbered_name(
+    corral, agents, project, fake_agent_cmd, wait_for
+):
+    folder = project("shop")
+    original = agents.start("api fix", cwd=folder)
+    core.clone(core.snapshot(), original.pane)
+    wait_for(lambda: "api fix 2" in names(core.snapshot()), what="the clone")
+    clone = next(s for s in core.snapshot().sessions if s.display_name == "api fix 2")
+    assert clone.cwd == str(folder) and clone.session_id != original.session_id
+    assert core.snapshot().stage.id == clone.pane_id
+    core.clone(core.snapshot(), original.pane)
+    wait_for(lambda: "api fix 3" in names(core.snapshot()), what="the next clone takes the next number")
