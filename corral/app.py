@@ -323,6 +323,7 @@ HELP = """\
  v          preview (stage stays)
  G          group by folder on/off
  s          pin to the top / unpin
+ c          clone: new agent, same folder
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
  u          recover closed
@@ -668,6 +669,12 @@ class Sidebar(App):
             self._save_grouping()
         else:
             self.action_open()
+
+    def do_clone(self) -> None:
+        s = self.rows.current
+        if s and self.world:
+            core.clone(self.world, s.pane_id)
+            self.tick()
 
     def do_pin(self) -> None:
         s = self.rows.current

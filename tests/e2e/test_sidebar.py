@@ -395,3 +395,13 @@ def test_shift_s_sorts_who_needs_you_first_and_says_so(corral_app, agents, proje
     wait_for(lambda: "sorted: needs you first · S" in app.screen(), what="the sort named on screen")
     assert row_order(app, "asking", "calm", "other")[0] == "asking"
     assert " 3 " in row_of(app, "asking")  # still session 3: Alt+3 still means it
+
+
+def test_c_clones_the_selected_session(corral_app, agents, project, wait_for):
+    import os
+
+    app = corral_app(env={**os.environ, "CORRAL_AGENT_CMD": f"{sys.executable} -m corral.fakeagent"})
+    agents.start("api fix", cwd=project("shop"))
+    wait_for(lambda: "api fix" in app.screen(), what="listed")
+    app.press("c")
+    wait_for(lambda: "api fix 2" in app.screen(), what="the clone in the list")

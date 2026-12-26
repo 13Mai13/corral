@@ -356,6 +356,27 @@ def resume(session_id: str, directory: str, show: bool = True) -> str:
     return new_session(directory, resume=session_id, show=show)
 
 
+def clone_name(name: str, taken: set[str]) -> str:
+    """'api fix' → 'api fix 2' (or the next free number); 'api fix 2' → 'api fix 3'."""
+    base, _, last = name.rpartition(" ")
+    if not (base and last.isdigit()):
+        base = name
+    n = 2
+    while f"{base} {n}" in taken:
+        n += 1
+    return f"{base} {n}"
+
+
+def clone(world: World, pane_id: str) -> str:
+    """A new agent in the same folder, with the same agent command, named after this one.
+    A fresh conversation (not a copy of this one); it goes on stage."""
+    s = world.by_pane(pane_id)
+    if s is None:
+        return ""
+    name = clone_name(s.display_name, {x.display_name for x in world.sessions})
+    return new_session(s.cwd, name=name)
+
+
 def restore(entries: list[dict]) -> int:
     """Resume a batch of sessions in their saved order; the first one goes on stage.
 
