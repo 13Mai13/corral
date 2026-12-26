@@ -175,12 +175,28 @@ class Agents:
         self.known: set[str] = set()
 
     def start(
-        self, name: str, cwd: Path, session: str | None = None, shell_after: bool = False, work: float = 0.5
+        self,
+        name: str,
+        cwd: Path,
+        session: str | None = None,
+        shell_after: bool = False,
+        work: float = 0.5,
+        exit_delay: float = 0.0,
     ) -> Agent:
         """Start a fake agent in its own window. `shell_after`: like `claude` typed into a
         shell, the pane falls back to a shell when the agent exits."""
         target = f"{session or paths.TMUX_SESSION}:"
-        cmd = [sys.executable, "-m", "corral.fakeagent", "-n", name, "--work", str(work)]
+        cmd = [
+            sys.executable,
+            "-m",
+            "corral.fakeagent",
+            "-n",
+            name,
+            "--work",
+            str(work),
+            "--exit-delay",
+            str(exit_delay),
+        ]
         if shell_after:
             cmd = ["sh", "-c", shlex.join(cmd) + "; exec sh"]
         pane = tmux("new-window", "-d", "-t", target, "-c", str(cwd), "-P", "-F", "#{pane_id}", *cmd)

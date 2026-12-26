@@ -323,6 +323,8 @@ HELP = """\
  v          preview (stage stays)
  G          group by folder on/off
  s          pin to the top / unpin
+ R          restart (same conversation)
+
  c          clone: new agent, same folder
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
@@ -669,6 +671,27 @@ class Sidebar(App):
             self._save_grouping()
         else:
             self.action_open()
+
+    def do_restart(self) -> None:
+        s = self.rows.current
+        if not s:
+            return
+        pane, name = s.pane_id, s.display_name
+
+        def done(yes: bool | None) -> None:
+            if yes:
+                self.flash(f"restarting {name}…")
+                self.restart_in_background(pane, name)
+
+        self.push_screen(
+            Confirm(f"Restart “{name}”?\nIt stops and resumes the same conversation.\n", yes="restart"), done
+        )
+
+    @work(thread=True, group="restart")
+    def restart_in_background(self, pane: str, name: str) -> None:
+        """Off the UI thread: restart waits for the old process to exit (up to 10 s)."""
+        if self.world and not core.restart(self.world, pane):
+            self.call_from_thread(self.flash, f"{name} didn't stop in time; not restarted", style="red")
 
     def do_clone(self) -> None:
         s = self.rows.current
