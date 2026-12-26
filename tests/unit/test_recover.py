@@ -143,3 +143,12 @@ def test_shift_j_k_move_sessions():
 
 def test_v_previews_the_selected_session():
     assert keys.action_for("v") == "preview"
+
+
+def test_pinned_sessions_come_first_in_pin_order_then_the_arranged_order():
+    from corral.sessions import ordered
+
+    sessions = [_s("a", 1), _s("b", 2), _s("c", 3), _s("d", 4)]
+    got = ordered(sessions, order=["b", "a"], pins=["d", "c"])
+    assert [s.session_id for s in got] == ["d", "c", "b", "a"]
+    assert [s.session_id for s in ordered(sessions, order=["b"], pins=["gone"])] == ["b", "a", "c", "d"]

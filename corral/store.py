@@ -20,6 +20,7 @@ def _empty() -> dict[str, Any]:
         "last_open": [],
         "order": [],
         "gh": {},
+        "pins": [],  # pinned session ids, in the order they were pinned
         "grouped": False,  # sidebar grouped by folder (G)
         "collapsed": [],  # folder groups folded away  # GitHub notifications: items, opened, notified, checked_at
     }

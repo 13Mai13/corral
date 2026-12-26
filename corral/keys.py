@@ -33,6 +33,7 @@ KEYMAP: dict[str, str] = {
     "g": "github",
     "v": "preview",
     "G": "group",
+    "s": "pin",
     "/": "search",
     "?": "help",
     "escape": "cancel",

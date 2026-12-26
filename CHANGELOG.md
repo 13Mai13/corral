@@ -2,6 +2,12 @@
 
 All notable changes to corral. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Pin sessions (`s`):** pinned sessions go to the top with 📌 (in their own group when grouped), and take the first numbers, so `Alt+1` always reaches your first pinned session. Remembered across restarts.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

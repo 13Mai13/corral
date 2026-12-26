@@ -340,3 +340,23 @@ def test_grouping_is_remembered_when_the_sidebar_restarts(corral_app, agents, pr
     app, _ = grouped_app(corral_app, agents, project, wait_for)
     tmux("respawn-pane", "-k", "-t", app.sidebar, str(Path(sys.executable).with_name("corral-sidebar")))
     wait_for(lambda: "▾ shop · 2" in app.screen(), what="still grouped after a restart")
+
+
+def test_s_pins_a_session_to_the_top(corral_app, agents, project, wait_for):
+    app = corral_app()
+    for name in ("alpha", "bravo", "charlie"):
+        agents.start(name, cwd=project(name))
+    wait_for(lambda: "charlie" in app.screen(), what="all listed")
+    app.press("j", "j", "s")  # down to charlie, pin it
+    wait_for(
+        lambda: "📌" in row_of(app, "charlie") and " 1 " in row_of(app, "charlie"),
+        what="charlie pinned as #1",
+    )
+    assert row_order(app, "charlie", "alpha", "bravo") == ["charlie", "alpha", "bravo"]
+
+
+def test_pinned_sessions_get_their_own_group_when_grouped(corral_app, agents, project, wait_for):
+    app, _ = grouped_app(corral_app, agents, project, wait_for)  # cursor on "api" (shop)
+    app.press("s")
+    wait_for(lambda: "📌 pinned · 1" in app.screen(), what="a pinned group")
+    assert row_order(app, "📌 pinned", "▾ shop", "▾ notes")[0] == "📌 pinned"  # the pinned group comes first

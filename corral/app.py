@@ -15,7 +15,7 @@ from textual.widgets import Input, Label, Static
 from . import core, friendly, github, gitstate, keys, paths, recover, store
 from .cost import CostTracker
 from .gitstate import label
-from .layout import Group, Item, group_of, layout
+from .layout import PINNED, Group, Item, group_of, layout
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, how_long, read_claude_sessions
 
 STATE_WORDS = {  # what the row's second line says, and its colour
@@ -174,7 +174,8 @@ class Rows(Static):
 
     def render_group(self, g: Group, selected: bool, w: int) -> Text:
         line = Text(style="on grey30" if selected else "")
-        line.append(("▸ " if g.collapsed else "▾ ") + g.name, style="bold grey85")
+        fold = "" if g.name == PINNED else ("▸ " if g.collapsed else "▾ ")
+        line.append(fold + g.name, style="bold grey85")
         line.append(f" · {g.count}", style="grey58")
         if g.collapsed and g.needs_you:
             line.append(f" · {g.needs_you} needs you", style="bold yellow")
@@ -192,6 +193,8 @@ class Rows(Static):
         l1.append("▶" if on_stage else " ", style="bold cyan")
         l1.append(f"{item.number:>2} ", style="grey62")
         l1.append(ICONS.get(s.state, "⚪") + " ")
+        if s.pinned:
+            l1.append("📌")
         name = s.display_name[: max(w - 7, 3)]
         if self.search and self.is_match(s):
             name_style = (name_style + " underline").strip()
@@ -305,6 +308,7 @@ HELP = """\
  n          new session
  v          preview (stage stays)
  G          group by folder on/off
+ s          pin to the top / unpin
  u          recover closed
  g          GitHub: reviews, comments
  r          rename
@@ -647,6 +651,12 @@ class Sidebar(App):
             self._save_grouping()
         else:
             self.action_open()
+
+    def do_pin(self) -> None:
+        s = self.rows.current
+        if s and self.world:
+            core.toggle_pin(self.world, s.session_id)
+            self.tick()  # the list reorders; the cursor stays on the session
 
     def do_group(self) -> None:
         self.rows.grouped = not self.rows.grouped
