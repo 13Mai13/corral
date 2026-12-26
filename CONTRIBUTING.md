@@ -63,6 +63,8 @@ Outside tools are replaced at the boundary, never inside corral:
 
 ## Pull requests
 
+- **Comment on the issue before you start**, so we can agree on the approach and nobody does
+  work that ends up declined. Pull requests that nobody asked for may be closed.
 - One issue per pull request. Branch from `main`.
 - The [PR template](.github/pull_request_template.md) asks for `Closes #<issue number>`, then
   **What** and **Why** as short bullet points. The issue can hold the details.
@@ -82,7 +84,7 @@ shows what's planned.
 
 - **A bug:** open an issue with your OS, terminal, tmux version (`tmux -V`) and what you did.
   `corral doctor` output helps a lot. Remove anything private (paths, session names) first.
-- **A security problem:** please don't open a public issue. Use **Report a vulnerability**
-  on the [Security tab](https://github.com/13Mai13/corral/security) instead.
+- **A security problem:** please don't open a public issue. See [SECURITY.md](SECURITY.md)
+  for how to report it privately and what's most worth reporting.
 
 Releasing is described in the README's [Releasing](README.md#releasing) section.
