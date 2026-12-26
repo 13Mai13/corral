@@ -4,6 +4,7 @@ Pure: the sidebar draws whatever rows this returns, and the cursor moves over th
 """
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -34,8 +35,45 @@ def group_of(session) -> str:
     return os.path.basename(session.cwd.rstrip("/")) or session.cwd
 
 
-def layout(sessions: list, grouped: bool, collapsed: set[str]) -> list[Item | Group]:
-    items = [Item(s, n) for n, s in enumerate(sessions, 1)]
+# Status filters (Shift+F cycles through them). "idle" covers idle and done.
+SHOWS = ["all", "needs you", "working", "idle"]
+
+
+def shown(session, show: str) -> bool:
+    state = getattr(session, "state", "")
+    return {
+        "all": True,
+        "needs you": state in ("permission", "waiting"),
+        "working": state == "working",
+        "idle": state in ("idle", "waiting"),
+    }.get(show, True)
+
+
+# Sort modes (Shift+S cycles through them). "your order" is the arranged order (Shift+J/K).
+SORTS = ["your order", "needs you", "recent", "spend"]
+URGENCY = {"permission": 0, "waiting": 1, "working": 2, "idle": 3}
+
+
+def sort_key(mode: str, costs: dict[str, float]) -> Callable | None:
+    """A key for `layout`'s sort, or None for your own order. Pinned sessions always stay on
+    top; ties keep your order (the sort is stable)."""
+    if mode == "needs you":
+        return lambda s: (not s.pinned, URGENCY.get(getattr(s, "state", ""), 4))
+    if mode == "recent":
+        return lambda s: (not s.pinned, -float(getattr(s, "last_active", 0) or 0))
+    if mode == "spend":
+        return lambda s: (not s.pinned, -costs.get(getattr(s, "session_id", ""), 0.0))
+    return None
+
+
+def layout(
+    sessions: list, grouped: bool, collapsed: set[str], show: str = "all", sort: Callable | None = None
+) -> list[Item | Group]:
+    """Rows to draw. Numbers are each session's place in the whole order, so a filter, a
+    sort or a group never changes what Alt+N means."""
+    items = [Item(s, n) for n, s in enumerate(sessions, 1) if shown(s, show)]
+    if sort:
+        items.sort(key=lambda item: sort(item.session))
     if not grouped:
         return list(items)
     groups: dict[str, list[Item]] = {}

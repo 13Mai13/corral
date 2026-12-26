@@ -15,9 +15,13 @@ from textual.widgets import Input, Label, Static
 from . import core, friendly, github, gitstate, keys, paths, recover, store
 from .cost import CostTracker
 from .gitstate import label
-from .layout import PINNED, Group, Item, group_of, layout
+from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, how_long, read_claude_sessions
 
+SORT_NAMES = {"needs you": "needs you first", "recent": "recent first", "spend": "spend first"}
+LEGEND = Text.assemble(
+    ("🟢 work ", "grey70"), ("🟡 done ", "grey70"), ("🔴 asks ", "grey70"), ("⚪ idle", "grey70")
+)
 STATE_WORDS = {  # what the row's second line says, and its colour
     PERMISSION: ("asks", "red"),
     WORKING: ("working", "green"),
@@ -66,6 +70,8 @@ class Rows(Static):
         self.pos = 0
         self.grouped = False
         self.collapsed: set[str] = set()
+        self.show = "all"  # status filter (Shift+F), see layout.SHOWS
+        self.sort = "your order"  # sort mode (Shift+S), see layout.SORTS
         self.stage_id: str | None = None
         self.costs: dict[str, float] = {}
         self.search = ""
@@ -78,7 +84,9 @@ class Rows(Static):
     def relayout(self, keep: Session | None = None) -> None:
         """Rebuild the rows, keeping the cursor on the same session (or header) when it's still there."""
         held = self.rows[self.pos] if 0 <= self.pos < len(self.rows) else None
-        self.rows = layout(self.sessions, self.grouped, self.collapsed)
+        self.rows = layout(
+            self.sessions, self.grouped, self.collapsed, self.show, sort_key(self.sort, self.costs)
+        )
         target = None
         if keep is not None:
             target = next(
@@ -162,6 +170,12 @@ class Rows(Static):
             out.append(
                 "\n  🐓 The corral is empty.\n  n  start a session\n  u  recover a closed one\n",
                 style="grey62",
+            )
+            return out
+        if not self.rows:  # a filter matched nothing
+            empty = {"needs you": "nobody needs you right now", "working": "nobody is working right now"}
+            out.append(
+                f"\n  {empty.get(self.show, 'nothing to show')}\n  F switches the filter\n", style="grey62"
             )
             return out
         now = time.time()
@@ -309,6 +323,8 @@ HELP = """\
  v          preview (stage stays)
  G          group by folder on/off
  s          pin to the top / unpin
+ F          filter: needs you, working, idle
+ S          sort: needs you, recent, spend
  u          recover closed
  g          GitHub: reviews, comments
  r          rename
@@ -408,9 +424,7 @@ class Sidebar(App):
         yield Static(id="header")
         yield Rows()
         yield Static(
-            Text.assemble(
-                ("🟢 work ", "grey70"), ("🟡 done ", "grey70"), ("🔴 asks ", "grey70"), ("⚪ idle", "grey70")
-            ),
+            LEGEND,
             id="legend",
         )
         yield Static(self.HINT, id="hint")
@@ -421,6 +435,8 @@ class Sidebar(App):
     def on_mount(self) -> None:
         ui = store.load()
         self.rows.grouped, self.rows.collapsed = bool(ui.get("grouped")), set(ui.get("collapsed") or [])
+        self.rows.show = ui.get("show") if ui.get("show") in SHOWS else "all"
+        self.rows.sort = ui.get("sort") if ui.get("sort") in SORTS else "your order"
         w = core.snapshot()
         if core.adopt(w):
             time.sleep(0.2)
@@ -461,6 +477,7 @@ class Sidebar(App):
         self.world = w
         total, per_session, ready = self.tracker.snapshot()
         self.query_one(Rows).set_data(w.sessions, st.id if st else None, per_session)
+        self._draw_legend()
         self._draw_header(total, ready)
         self._check_cap(total, ready)
 
@@ -663,10 +680,40 @@ class Sidebar(App):
         self.rows.relayout(keep=self.rows.current)
         self._save_grouping()
 
+    def do_filter(self) -> None:
+        self.rows.show = SHOWS[(SHOWS.index(self.rows.show) + 1) % len(SHOWS)]
+        self.rows.relayout(keep=self.rows.current)
+        self._save_grouping()
+        self._draw_legend()
+
+    def do_sort(self) -> None:
+        self.rows.sort = SORTS[(SORTS.index(self.rows.sort) + 1) % len(SORTS)]
+        self.rows.relayout(keep=self.rows.current)
+        self._save_grouping()
+        self._draw_legend()
+
+    def _draw_legend(self) -> None:
+        """The legend, or the active filter / sort: a changed list must never look like the usual one."""
+        legend = self.query_one("#legend", Static)
+        show, sort = self.rows.show, self.rows.sort
+        shown = sum(1 for r in self.rows.rows if isinstance(r, Item))
+        total = len(self.rows.sessions)
+        sorted_as = SORT_NAMES.get(sort, sort)
+        if show == "all" and sort == "your order":
+            legend.update(LEGEND)
+        elif sort == "your order":
+            legend.update(Text(f"showing: {show} · {shown} of {total} · F", style="bold yellow"))
+        elif show == "all":
+            legend.update(Text(f"sorted: {sorted_as} · S", style="bold yellow"))
+        else:
+            legend.update(Text(f"{show} {shown}/{total} · {sorted_as} · F S", style="bold yellow"))
+
     def _save_grouping(self) -> None:
         with store.update() as ui:
             ui["grouped"] = self.rows.grouped
             ui["collapsed"] = sorted(self.rows.collapsed)
+            ui["show"] = self.rows.show
+            ui["sort"] = self.rows.sort
 
     def do_open_full(self) -> None:
         self.action_open_full()
