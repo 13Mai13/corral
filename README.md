@@ -120,6 +120,8 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Tab` / `Shift+Tab` | next / previous session waiting for you |
 | `b` | back to the previous session |
 | `s` | pin the session to the top (📌), or unpin it; pinned ones are 1, 2… so `Alt+1` reaches them |
+| `Shift+S` | sort: your order → needs you first → recent first → spend first (pinned stay on top; numbers stay with their session) |
+| `Shift+F` | filter: who needs you → working → idle and done → all (the legend line shows the filter) |
 | `Shift+G` | group sessions by folder (on/off); `Space` on a folder header folds or unfolds it |
 | `v` | preview the selected session's screen (live) without putting it on stage |
 | `n` | new session |
