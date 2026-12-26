@@ -270,3 +270,17 @@ def test_pinning_again_unpins(corral, agents, project):
     core.toggle_pin(core.snapshot(), second.session_id)
     core.toggle_pin(core.snapshot(), second.session_id)
     assert names(core.snapshot()) == ["first", "second"]
+
+
+def test_cloning_starts_a_new_agent_in_the_same_folder_with_a_numbered_name(
+    corral, agents, project, fake_agent_cmd, wait_for
+):
+    folder = project("shop")
+    original = agents.start("api fix", cwd=folder)
+    core.clone(core.snapshot(), original.pane)
+    wait_for(lambda: "api fix 2" in names(core.snapshot()), what="the clone")
+    clone = next(s for s in core.snapshot().sessions if s.display_name == "api fix 2")
+    assert clone.cwd == str(folder) and clone.session_id != original.session_id
+    assert core.snapshot().stage.id == clone.pane_id
+    core.clone(core.snapshot(), original.pane)
+    wait_for(lambda: "api fix 3" in names(core.snapshot()), what="the next clone takes the next number")

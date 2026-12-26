@@ -6,9 +6,13 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- **Clone a session (`c`):** a new agent in the same folder with the same agent command, named after the original (`api fix 2`, `api fix 3`…). A fresh conversation, not a copy.
 - **Sort modes (`Shift+S`):** needs you first, most recent activity, highest spend, or your own order. Pinned sessions stay on top, numbers stay with their session, and the legend line shows the sort.
 - **Status filters (`Shift+F`):** show only who needs you, who's working, or who's idle or done. The legend line shows the filter (`showing: needs you · 2 of 9 · F`), so a filtered list never looks like everything. Numbers don't change.
 - **Pin sessions (`s`):** pinned sessions go to the top with 📌 (in their own group when grouped), and take the first numbers, so `Alt+1` always reaches your first pinned session. Remembered across restarts.
+- **CONTRIBUTING.md:** setup, the three test layers and the isolated test world, how to write tests here, pull requests, and how to report a security problem privately.
+- **SECURITY.md:** how to report a vulnerability privately (first reply within a week), and what corral trusts and doesn't.
+- **Terminals** section in the README: the Option-as-Alt setting per macOS terminal, and which are tested.
 
 ### Fixed
 

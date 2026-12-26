@@ -152,3 +152,12 @@ def test_pinned_sessions_come_first_in_pin_order_then_the_arranged_order():
     got = ordered(sessions, order=["b", "a"], pins=["d", "c"])
     assert [s.session_id for s in got] == ["d", "c", "b", "a"]
     assert [s.session_id for s in ordered(sessions, order=["b"], pins=["gone"])] == ["b", "a", "c", "d"]
+
+
+def test_clone_names_take_the_next_free_number():
+    from corral.core import clone_name
+
+    assert clone_name("api fix", set()) == "api fix 2"
+    assert clone_name("api fix", {"api fix 2", "api fix 3"}) == "api fix 4"
+    assert clone_name("api fix 2", {"api fix", "api fix 2"}) == "api fix 3"
+    assert clone_name("v2", set()) == "v2 2"  # a name that merely ends in a digit
