@@ -21,6 +21,7 @@ def test_run_logs_and_explains_instead_of_a_traceback(tmp_path, monkeypatch, cap
 @pytest.fixture
 def state_file(tmp_path, monkeypatch):
     ui = tmp_path / "ui.json"
+    monkeypatch.setattr(friendly, "CRASH_LOG", tmp_path / "crash.log")
     monkeypatch.setattr(store, "UI_FILE", ui)
     monkeypatch.setattr(store, "STATE_DIR", tmp_path)
     return ui
@@ -49,20 +50,49 @@ def test_state_update_preserves_each_distinct_broken_file(tmp_path, state_file):
     assert copies == [b'{"order": [', b'{"pins": [']
 
 
-def test_state_update_refuses_to_replace_the_only_copy(tmp_path, state_file):
+def test_state_update_keeps_five_newest_backups(tmp_path, state_file):
+    note = tmp_path / "ui.json.broken.notes"
+    note.write_text("keep")
+    for n in range(12):
+        state_file.write_bytes(f"broken {n}".encode())
+        store.load()
+        with store.update():
+            pass
+    assert note.read_text() == "keep"
+    copies = [p.read_bytes() for p in tmp_path.glob("ui.json.broken*") if p != note]
+    assert sorted(copies) == sorted(f"broken {n}".encode() for n in range(7, 12))
+
+
+def test_backup_failure_is_logged_and_update_continues(tmp_path, state_file):
     state_file.write_bytes(b'{"pins": [')
     (tmp_path / "ui.json.broken").mkdir()  # a backup cannot be saved here
-    assert store.load()["pins"] == []
-    with pytest.raises(OSError), store.update() as data:
+    with store.update() as data:
+        assert data["pins"] == []
         data["order"] = ["a"]
-    assert state_file.read_bytes() == b'{"pins": ['
+    assert json.loads(state_file.read_text())["order"] == ["a"]
+    assert "ui.json" in friendly.CRASH_LOG.read_text()
 
 
-def test_unreadable_state_is_not_treated_as_missing(state_file):
+def test_read_failure_is_logged_and_update_continues(state_file, monkeypatch):
+    state_file.write_text('{"pins":["old"]}')
+
+    def unreadable(path):
+        raise PermissionError("cannot read ui.json")
+
+    monkeypatch.setattr(type(state_file), "read_bytes", unreadable)
+    with store.update() as data:
+        assert data["pins"] == []
+        data["order"] = ["b"]
+    assert json.loads(state_file.read_text())["order"] == ["b"]
+    assert "cannot read ui.json" in friendly.CRASH_LOG.read_text()
+
+
+def test_directory_in_place_of_state_file_does_not_crash_sidebar(state_file):
     state_file.mkdir()
-    assert store.load()["pins"] == []
-    with pytest.raises(OSError), store.update():
-        pytest.fail("the update started with unreadable state")
+    with store.update() as data:
+        data["order"] = ["a"]
+    assert state_file.is_dir()
+    assert "ui.json" in friendly.CRASH_LOG.read_text()
 
 
 class NoTmux(doctor.Probe):

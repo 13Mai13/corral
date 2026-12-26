@@ -3,12 +3,13 @@
 import fcntl
 import json
 import os
+import re
 from collections.abc import Generator
-from contextlib import contextmanager, suppress
-from itertools import count
+from contextlib import contextmanager
 from tempfile import NamedTemporaryFile
 from typing import Any
 
+from . import friendly
 from .paths import STATE_DIR, UI_FILE
 
 
@@ -31,19 +32,30 @@ def _empty() -> dict[str, Any]:
 
 
 def _keep_broken(raw: bytes) -> None:
-    """Keep one complete copy of each damaged state file, even if two readers race."""
-    for n in count():
-        backup = UI_FILE.with_name("ui.json.broken" + (f".{n}" if n else ""))
-        if not backup.exists():
-            with NamedTemporaryFile(dir=STATE_DIR) as tmp:
-                tmp.write(raw)
-                tmp.flush()
-                os.fsync(tmp.fileno())
-                # Publish the finished copy without replacing another reader's backup.
-                with suppress(FileExistsError):
-                    os.link(tmp.name, backup)
-        if backup.read_bytes() == raw:
-            return
+    """Keep the five newest distinct damaged files, in publication order."""
+    copies = sorted(
+        (int(match[1] or 0), path)
+        for path in STATE_DIR.glob("ui.json.broken*")
+        if (match := re.fullmatch(r"ui\.json\.broken(?:\.([1-9][0-9]*))?", path.name))
+        and not path.is_symlink()
+        and path.is_file()
+    )
+    if any(path.read_bytes() == raw for _, path in copies):
+        return
+    name = f"ui.json.broken.{copies[-1][0] + 1}" if copies else "ui.json.broken"
+    backup = STATE_DIR / name
+    with NamedTemporaryFile(dir=STATE_DIR) as tmp:
+        tmp.write(raw)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        # Publish the finished copy without replacing another reader's backup.
+        try:
+            os.link(tmp.name, backup)
+        except FileExistsError:
+            if backup.is_symlink() or not backup.is_file() or backup.read_bytes() != raw:
+                raise
+    for _, path in copies[:-4]:
+        path.unlink(missing_ok=True)
 
 
 def _read() -> dict[str, Any]:
@@ -67,7 +79,8 @@ def load() -> dict[str, Any]:
     """The sidebar can still display defaults if reading or backing up fails."""
     try:
         return _read()
-    except OSError:
+    except OSError as error:
+        friendly.log_crash(error, "reading or backing up ui.json")
         return _empty()
 
 
@@ -77,8 +90,10 @@ def update() -> Generator[dict[str, Any]]:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     with open(STATE_DIR / "ui.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        data = _read()  # A read or backup failure must stop the write.
+        data = load()
         yield data
+        if UI_FILE.is_dir():  # load() already logged it, and a file cannot replace a directory.
+            return
         tmp = UI_FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps(data))
         os.replace(tmp, UI_FILE)

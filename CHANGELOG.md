@@ -12,7 +12,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Fixed
 
-- Damaged sidebar state is saved byte for byte in `ui.json.broken` (then `.broken.1`, `.broken.2`, …). If corral can't read or back up `ui.json`, it leaves the original in place.
+- Corral keeps the five most recent distinct damaged copies of `ui.json` byte for byte in `ui.json.broken` and numbered backups. If reading or backing up fails, it logs the error and continues with default sidebar settings.
 
 ## [0.2.0] - 2026-12-25
 
