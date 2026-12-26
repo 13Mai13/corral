@@ -22,6 +22,7 @@ def _empty() -> dict[str, Any]:
         "gh": {},
         "pins": [],  # pinned session ids, in the order they were pinned
         "show": "all",  # status filter (Shift+F)
+        "sort": "your order",  # sort mode (Shift+S)
         "grouped": False,  # sidebar grouped by folder (G)
         "collapsed": [],  # folder groups folded away  # GitHub notifications: items, opened, notified, checked_at
     }

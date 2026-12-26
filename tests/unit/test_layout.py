@@ -63,3 +63,29 @@ def test_filters_show_only_matching_sessions_keeping_their_numbers():
 def test_filters_apply_inside_groups_and_drop_empty_groups():
     rows = layout(MIXED, grouped=True, collapsed=set(), show="working")
     assert names(rows) == ["[shop]", "a"]
+
+
+def test_a_sort_reorders_rows_but_keeps_pinned_on_top_and_numbers_attached():
+    from corral.layout import sort_key
+
+    pinned = st("p", "x", "idle")
+    pinned.pinned = True
+    sessions = [st("idle", "x", "idle"), pinned, st("work", "x", "working"), st("ask", "x", "permission"),
+                st("done", "x", "waiting")]  # fmt: skip
+    rows = layout(sessions, False, set(), sort=sort_key("needs you", costs={}))
+    assert [(r.session.display_name, r.number) for r in rows] == [
+        ("p", 2), ("ask", 4), ("done", 5), ("work", 3), ("idle", 1),
+    ]  # fmt: skip
+
+
+def test_sorting_by_spend_and_by_recent_activity():
+    from corral.layout import sort_key
+
+    a, b, c = st("a", "x", "idle"), st("b", "x", "idle"), st("c", "x", "idle")
+    for s_, sid, last in ((a, "A", 10.0), (b, "B", 30.0), (c, "C", 20.0)):
+        s_.session_id, s_.last_active = sid, last
+    by_spend = layout([a, b, c], False, set(), sort=sort_key("spend", costs={"A": 5.0, "C": 9.0}))
+    assert [r.session.display_name for r in by_spend] == ["c", "a", "b"]
+    recent = layout([a, b, c], False, set(), sort=sort_key("recent", costs={}))
+    assert [r.session.display_name for r in recent] == ["b", "c", "a"]
+    assert sort_key("your order", costs={}) is None
