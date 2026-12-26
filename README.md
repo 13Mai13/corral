@@ -147,9 +147,29 @@ Anywhere in corral, one modifier (`Alt`) plus a thumb or home-row key:
 These skip the `Alt` keys Claude's own prompt uses (`Alt+b`/`Alt+f`/`Alt+d` word moves,
 `Alt+Enter` newline). In full screen, `Alt+Tab`, `Alt+.`/`Alt+,` and `Alt+1`…`9` keep you
 full screen, and `Alt+Space` brings the sidebar back. The `Alt` keys only apply inside the corral
-session. In any other tmux session they behave as before. In Ghostty, add
-`macos-option-as-alt = left` to your config. Left Option then works as `Alt`, and right
-Option still types `€`, `@` and the rest.
+session. In any other tmux session they behave as before. On macOS, your terminal has to send
+Option as `Alt`; see [Terminals](#terminals).
+
+### Terminals
+
+corral runs inside tmux, so the terminal mostly doesn't matter. Two things do:
+
+- **The `Alt` keys.** On macOS, the terminal has to send Option as `Alt` (Meta). Set it for the
+  *left* Option key only, so right Option still types `€`, `@` and the rest. On Linux, `Alt`
+  usually works as is.
+- **Emoji.** The status icons (🟢 🟡 🔴 ⚪) need a font with emoji, which most systems have.
+
+| Terminal (macOS) | Setting for left Option as Alt | Tested with corral |
+| --- | --- | --- |
+| Ghostty | `macos-option-as-alt = left` in the config (`corral doctor` checks it) | ✅ |
+| iTerm2 | Settings → Profiles → Keys → *Left Option key*: **Esc+** | not yet |
+| Terminal.app | Settings → Profiles → Keyboard → *Use Option as Meta key* (both Option keys) | not yet |
+| kitty | `macos_option_as_alt left` in `kitty.conf` | not yet |
+| WezTerm | `config.send_composed_key_when_left_alt_is_pressed = false` | not yet |
+| Alacritty | `option_as_alt = "OnlyLeft"` under `[window]` | not yet |
+
+"Not yet" means that's the terminal's own setting for it, but nobody has checked it with corral.
+If you use one of them, an issue or pull request saying it works (or doesn't) is very welcome.
 
 ## How it works
 
