@@ -6,6 +6,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- **Restart an agent (`Shift+R`):** for one that's stuck. It asks first, waits for the old process to exit, then resumes the same conversation in the same folder and place (on stage if it was). It never runs two copies of one conversation: if the old one won't stop, it isn't restarted.
 - **Clone a session (`c`):** a new agent in the same folder with the same agent command, named after the original (`api fix 2`, `api fix 3`…). A fresh conversation, not a copy.
 - **Sort modes (`Shift+S`):** needs you first, most recent activity, highest spend, or your own order. Pinned sessions stay on top, numbers stay with their session, and the legend line shows the sort.
 - **Status filters (`Shift+F`):** show only who needs you, who's working, or who's idle or done. The legend line shows the filter (`showing: needs you · 2 of 9 · F`), so a filtered list never looks like everything. Numbers don't change.

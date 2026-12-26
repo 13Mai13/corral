@@ -397,6 +397,23 @@ def test_shift_s_sorts_who_needs_you_first_and_says_so(corral_app, agents, proje
     assert " 3 " in row_of(app, "asking")  # still session 3: Alt+3 still means it
 
 
+def test_shift_r_restarts_an_agent_on_the_same_conversation(corral_app, agents, project, wait_for):
+    import os
+
+    app = corral_app(env={**os.environ, "CORRAL_AGENT_CMD": f"{sys.executable} -m corral.fakeagent"})
+    stuck = agents.start("stuck", cwd=project("a"))
+    sid = stuck.session_id
+    wait_for(lambda: "stuck" in app.screen(), what="listed")
+    app.press("R")
+    wait_for(lambda: "Restart “stuck”?" in app.screen(), what="the restart question")
+    app.press("y")
+
+    def restarted():
+        return any(s.session_id == sid and s.pid != stuck.pid for s in core.snapshot().sessions)
+
+    wait_for(restarted, what="the same conversation in a new process")
+
+
 def test_c_clones_the_selected_session(corral_app, agents, project, wait_for):
     import os
 

@@ -61,8 +61,11 @@ def write_closed_session(
 
 
 class FakeAgent:
-    def __init__(self, name: str = "", session_id: str = "", work: float = 4.0) -> None:
+    def __init__(
+        self, name: str = "", session_id: str = "", work: float = 4.0, exit_delay: float = 0.0
+    ) -> None:
         self.work = work  # seconds a task takes
+        self.exit_delay = exit_delay  # seconds it takes to shut down
         self.pid = os.getpid()
         self.session_id = session_id or str(uuid.uuid4())
         self.name = name
@@ -119,6 +122,7 @@ class FakeAgent:
         timer.start()
 
     def unregister(self, *_args) -> None:
+        time.sleep(self.exit_delay)  # a real agent can take a moment to shut down
         self.session_file.unlink(missing_ok=True)
         sys.exit(0)
 
@@ -205,8 +209,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-n", "--name", default="")
     ap.add_argument("--resume", default="")
     ap.add_argument("--work", type=float, default=4.0, help="seconds a task takes")
+    ap.add_argument("--exit-delay", type=float, default=0.0, help="seconds it takes to shut down")
     args = ap.parse_args(argv)
-    FakeAgent(args.name, args.resume, args.work).run()
+    FakeAgent(args.name, args.resume, args.work, args.exit_delay).run()
     return 0
 
 

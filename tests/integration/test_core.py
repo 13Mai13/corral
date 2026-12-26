@@ -272,6 +272,38 @@ def test_pinning_again_unpins(corral, agents, project):
     assert names(core.snapshot()) == ["first", "second"]
 
 
+def test_restarting_an_agent_resumes_the_same_conversation_in_its_place(
+    corral, agents, project, fake_agent_cmd, wait_for
+):
+    agents.start("first", cwd=project("a"))
+    stuck = agents.start("stuck", cwd=project("b"), exit_delay=1.0)  # takes a moment to shut down
+    agents.start("third", cwd=project("c"))
+    core.goto(core.snapshot(), stuck.pane)
+    sid = stuck.session_id
+
+    core.restart(core.snapshot(), stuck.pane)
+    assert not core._alive(stuck.pid)  # never two copies of one conversation, even briefly
+
+    def restarted():
+        s = next((s for s in core.snapshot().sessions if s.session_id == sid), None)
+        return s if s and s.pid != stuck.pid else None
+
+    s = wait_for(restarted, what="the same session running in a new process")
+    w = core.snapshot()
+    assert names(w) == ["first", "stuck", "third"]  # still in its place
+    assert w.stage.id == s.pane_id  # and still on stage
+
+
+def test_restart_never_starts_a_second_copy_if_the_old_one_wont_exit(corral, agents, project, fake_agent_cmd):
+    agents.start("first", cwd=project("a"))
+    stubborn = agents.start("stubborn", cwd=project("b"), exit_delay=5.0)
+    sid = stubborn.session_id
+    assert core.restart(core.snapshot(), stubborn.pane, timeout=0.5) == ""
+    time.sleep(1)
+    running = [s.session_id for s in core.read_claude_sessions()]
+    assert running.count(sid) == 1  # still just the old one, on its way out
+
+
 def test_cloning_starts_a_new_agent_in_the_same_folder_with_a_numbered_name(
     corral, agents, project, fake_agent_cmd, wait_for
 ):
