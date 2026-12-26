@@ -16,7 +16,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Fixed
 
-- Corral keeps the five most recent distinct damaged copies of `ui.json` byte for byte in `ui.json.broken` and numbered backups. If reading or backing up fails, it logs the error and continues with default sidebar settings.
+- Corral keeps the five most recent distinct damaged copies of `ui.json` byte for byte in `ui.json.broken` and numbered backups. If reading or backing up fails, it continues with default sidebar settings and logs the error once until it changes or a read succeeds.
 
 ## [0.2.0] - 2026-12-25
 

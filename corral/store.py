@@ -12,6 +12,8 @@ from typing import Any
 from . import friendly
 from .paths import STATE_DIR, UI_FILE
 
+_last_read_error: tuple[type[OSError], str, str | None] | None = None
+
 
 def _empty() -> dict[str, Any]:
     return {
@@ -77,11 +79,19 @@ def _read() -> dict[str, Any]:
 
 def load() -> dict[str, Any]:
     """The sidebar can still display defaults if reading or backing up fails."""
+    global _last_read_error
     try:
-        return _read()
+        data = _read()
     except OSError as error:
-        friendly.log_crash(error, "reading or backing up ui.json")
+        # A failed link has a different temporary source on every sidebar tick.
+        target = error.filename2 or error.filename
+        failure = (type(error), error.strerror or str(error), target)
+        if failure != _last_read_error:
+            _last_read_error = failure
+            friendly.log_crash(error, "reading or backing up ui.json")
         return _empty()
+    _last_read_error = None
+    return data
 
 
 @contextmanager

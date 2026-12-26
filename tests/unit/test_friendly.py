@@ -1,4 +1,5 @@
 import json
+from unittest.mock import Mock
 
 import pytest
 
@@ -66,11 +67,12 @@ def test_state_update_keeps_five_newest_backups(tmp_path, state_file):
 def test_backup_failure_is_logged_and_update_continues(tmp_path, state_file):
     state_file.write_bytes(b'{"pins": [')
     (tmp_path / "ui.json.broken").mkdir()  # a backup cannot be saved here
+    assert store.load()["pins"] == []
     with store.update() as data:
         assert data["pins"] == []
         data["order"] = ["a"]
     assert json.loads(state_file.read_text())["order"] == ["a"]
-    assert "ui.json" in friendly.CRASH_LOG.read_text()
+    assert friendly.CRASH_LOG.read_text().count("Traceback") == 1
 
 
 def test_read_failure_is_logged_and_update_continues(state_file, monkeypatch):
@@ -93,6 +95,29 @@ def test_directory_in_place_of_state_file_does_not_crash_sidebar(state_file):
         data["order"] = ["a"]
     assert state_file.is_dir()
     assert "ui.json" in friendly.CRASH_LOG.read_text()
+
+
+def test_state_load_logs_a_persistent_error_once_until_recovery(state_file):
+    state_file.mkdir()
+    for _ in range(3):
+        assert store.load()["pins"] == []
+    assert friendly.CRASH_LOG.read_text().count("Traceback") == 1
+
+    state_file.rmdir()
+    state_file.write_text('{"pins":["a"]}')
+    assert store.load()["pins"] == ["a"]
+    state_file.unlink()
+    state_file.mkdir()
+    assert store.load()["pins"] == []
+    assert friendly.CRASH_LOG.read_text().count("Traceback") == 2
+
+
+def test_state_load_logs_a_changed_error_immediately(state_file, monkeypatch):
+    for error in (PermissionError("a"), PermissionError("b"), OSError("b")):
+        monkeypatch.setattr(type(state_file), "read_bytes", Mock(side_effect=error))
+        store.load()
+        store.load()
+    assert friendly.CRASH_LOG.read_text().count("Traceback") == 3
 
 
 class NoTmux(doctor.Probe):
