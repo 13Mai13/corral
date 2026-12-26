@@ -101,6 +101,12 @@ uv tool uninstall corral-agents
 Running agents are moved to a plain tmux session (`tmux attach -t claude`) first, so nothing stops.
 `--keep-plugin` and `--keep-state` keep those parts.
 
+## Terminal compatibility
+
+corral runs inside tmux, so it works in any terminal that can run tmux, including iTerm2, Terminal.app, Alacritty, Kitty, WezTerm, GNOME Terminal, and Windows Terminal through WSL.
+
+If colours or emoji look wrong, check that your terminal supports 256 colours and that `TERM` is set to a value such as `xterm-256color` or `tmux-256color`. If key bindings such as `Alt+u` do not reach corral, check your terminal settings for options that send the Alt or Option key as Meta or Esc+.
+
 ## Use
 
 Open a terminal and run `corral` (or your alias). Run it again from any terminal and it reattaches
