@@ -128,3 +128,22 @@ def test_preview_shows_an_agents_screen_live_and_closes_on_a_key(
     tmux("send-keys", "-t", viewer, "q")
     wait_for(lambda: "PREVIEW-CLOSED" in shown(), what="the preview to close on a key")
     assert core.snapshot().stage is None or core.snapshot().stage.id != agent.pane  # the stage didn't change
+
+
+def test_the_history_lists_running_and_closed_sessions_and_opens_a_running_one(
+    command, corral, agents, project, popup, fake_agent_cmd, wait_for
+):
+    import os
+
+    running = agents.start("live one", cwd=project("shop"))
+    closed = agents.start("old one", cwd=project("blog"))
+    agents.stop(closed)  # closed: only its transcript is left
+    offered = popup("recover-popup", pick=1, env={"CORRAL_AGENT_CMD": os.environ["CORRAL_AGENT_CMD"]})
+    rows = "\n".join(offered)
+    assert "● running" in offered[0] and "live one" in offered[0]  # running ones come first
+    assert "old one" in rows
+    wait_for(
+        lambda: core.snapshot().stage and core.snapshot().stage.id == running.pane,
+        what="the running one on stage",
+    )
+    assert [s.display_name for s in core.snapshot().sessions].count("live one") == 1  # not started twice

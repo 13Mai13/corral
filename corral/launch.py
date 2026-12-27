@@ -42,9 +42,7 @@ def key_bindings(session: str, ctl: str) -> list[list[str]]:
     def run(args: str) -> str:
         return f"run-shell -b {shlex.quote(f'{ctl} {args}')}"
 
-    popup = "display-popup -E -w 80% -h 70% -T ' recover a Claude session ' " + shlex.quote(
-        f"{ctl} recover-popup"
-    )
+    popup = "display-popup -E -w 80% -h 70% -T ' sessions ' " + shlex.quote(f"{ctl} recover-popup")
     gh_popup = "display-popup -E -w 80% -h 70% -T ' GitHub ' " + shlex.quote(f"{ctl} github-popup")
     cmds = [
         bind("M-Space", run("toggle #{pane_id}")),

@@ -829,7 +829,7 @@ class Sidebar(App):
             core.open_popup(f"preview: {s.display_name}", "preview", s.pane_id)
 
     def do_recover(self) -> None:
-        core.open_popup("recover a Claude session", "recover-popup")
+        core.open_popup("sessions", "recover-popup")
 
     def do_rename(self) -> None:
         self.action_rename()
