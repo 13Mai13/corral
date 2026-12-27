@@ -70,6 +70,7 @@ class Rows(Static):
         self.pos = 0
         self.grouped = False
         self.collapsed: set[str] = set()
+        self.compact = False  # one line per session (d)
         self.marked: set[str] = set()  # session ids marked with m, for bulk close / restart
         self.show = "all"  # status filter (Shift+F), see layout.SHOWS
         self.sort = "your order"  # sort mode (Shift+S), see layout.SORTS
@@ -163,6 +164,8 @@ class Rows(Static):
         return None
 
     def heights(self) -> list[int]:
+        if self.compact:
+            return [1 for _ in self.rows]
         return [(ROW_HEIGHT + bool(r.session.note)) if isinstance(r, Item) else 1 for r in self.rows]
 
     def render(self) -> Text:
@@ -201,6 +204,8 @@ class Rows(Static):
         return line
 
     def render_session(self, item: Item, selected: bool, w: int, now: float) -> Text:
+        if self.compact:
+            return self.render_compact(item, selected, w, now)
         s = item.session
         on_stage = s.pane_id == self.stage_id
         row_style = "on grey30" if selected else ("on #1d2b3a" if on_stage else "")
@@ -247,6 +252,28 @@ class Rows(Static):
             out.append_text(l3)
             out.append("\n")
         return out
+
+    def render_compact(self, item: Item, selected: bool, w: int, now: float) -> Text:
+        """One line: marker, number, icon, name, then the state and for how long."""
+        s = item.session
+        on_stage = s.pane_id == self.stage_id
+        row_style = "on grey30" if selected else ("on #1d2b3a" if on_stage else "")
+        word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
+        tail = f" {word} {how_long(now - s.state_since)}"
+        line = Text(style=row_style)
+        line.append("✓" if s.session_id in self.marked else ("▶" if on_stage else " "), style="bold cyan")
+        line.append(f"{item.number:>2} ", style="grey62")
+        line.append(ICONS.get(s.state, "⚪") + " ")
+        room = max(w - line.cell_len - len(tail) - (2 if s.pinned else 0), 3)
+        if s.pinned:
+            line.append("📌")
+        name_style = "bold yellow" if s.needs_you else ("bold cyan" if on_stage else "")
+        line.append(s.display_name[:room], style=name_style)
+        line.pad_right(w - line.cell_len - len(tail))
+        line.append(tail, style=style)
+        line.truncate(w)
+        line.append("\n")
+        return line
 
     def on_click(self, event: events.Click) -> None:
         off = event.get_content_offset(self)
@@ -340,6 +367,7 @@ HELP = """\
  c          clone: new agent, same folder
  m          mark (x, R act on all marked)
  t          note (#words are tags)
+ d          compact / expanded rows
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
  u          recover closed
@@ -454,6 +482,7 @@ class Sidebar(App):
         self.rows.grouped, self.rows.collapsed = bool(ui.get("grouped")), set(ui.get("collapsed") or [])
         self.rows.show = ui.get("show") if ui.get("show") in SHOWS else "all"
         self.rows.sort = ui.get("sort") if ui.get("sort") in SORTS else "your order"
+        self.rows.compact = bool(ui.get("compact"))
         w = core.snapshot()
         if core.adopt(w):
             time.sleep(0.2)
@@ -783,6 +812,7 @@ class Sidebar(App):
             ui["collapsed"] = sorted(self.rows.collapsed)
             ui["show"] = self.rows.show
             ui["sort"] = self.rows.sort
+            ui["compact"] = self.rows.compact
 
     def do_open_full(self) -> None:
         self.action_open_full()
@@ -839,6 +869,11 @@ class Sidebar(App):
 
     def do_help(self) -> None:
         self.push_screen(Help())
+
+    def do_density(self) -> None:
+        self.rows.compact = not self.rows.compact
+        self.rows.refresh()
+        self._save_grouping()
 
     def do_note(self) -> None:
         s = self.rows.current
