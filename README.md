@@ -271,3 +271,6 @@ Claude Code hooks.
 ## License
 
 [MIT](https://github.com/13Mai13/corral/blob/main/LICENSE). Happy herding! 🐓
+
+New to corral? Try `corral --demo` first. It uses fake agents, so you can learn the sidebar keys and status colours without touching a real coding session or spending against a daily cap.
+
