@@ -7,6 +7,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 ### Added
 
 - **Command palette (`;`):** find and run any sidebar action by typing a few letters; each entry shows its key, so you learn them as you go.
+- **One list of all your sessions (`u`):** running ones first (`● running`; Enter puts it on stage), then everything open last time, then closed ones (Enter resumes it).
 - **Notes and tags (`t`):** a one-line note on a session, shown under its row (`📝 design review #blocked`). `#words` are tags, and `/` find searches notes, so `/#blocked` finds every blocked session. Kept across restarts.
 - **Bulk actions (`m`):** mark sessions with `m` (`✓`), then `x` closes or `Shift+R` restarts all of them after one question. `Esc` clears the marks.
 - **Restart an agent (`Shift+R`):** for one that's stuck. It asks first, waits for the old process to exit, then resumes the same conversation in the same folder and place (on stage if it was). It never runs two copies of one conversation: if the old one won't stop, it isn't restarted.

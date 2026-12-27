@@ -104,16 +104,21 @@ def _ask_folder(prefill: str = "") -> str:
 
 
 def _recover_popup() -> int:
-    """Pick a closed session to resume, or bring back everything open last time."""
+    """All your sessions in one list: running ones first (Enter puts it on stage), then
+    everything open last time, then closed ones (Enter resumes it)."""
     live = {s.session_id for s in read_claude_sessions()}
     last = recover.restorable(store.load().get("last_open", []), live)
     closed = recover.closed_sessions(live)
-    if not closed and not last:
-        print("\n  Nothing to recover: no closed sessions found.")
+    running = sorted(core.snapshot().sessions, key=lambda s: -s.last_active)
+    if not closed and not last and not running:
+        print("\n  No sessions yet, running or closed.")
         time.sleep(2)
         return 1
     now = time.time()
     rows = []
+    for s in running:
+        folder = os.path.basename(s.cwd)[:22]
+        rows.append((f"live:{s.pane_id}", f"● running  {folder:<22}  {s.display_name}"))
     if last:
         rows.append(
             ("all", f"↺ all {len(last)} open last time: " + ", ".join(e.get("name") or "?" for e in last))
@@ -128,7 +133,7 @@ def _recover_popup() -> int:
             [
                 fzf,
                 "--prompt",
-                "recover> ",
+                "sessions> ",
                 "--height",
                 "100%",
                 "--delimiter",
@@ -137,7 +142,7 @@ def _recover_popup() -> int:
                 "2..",
                 "--no-sort",
                 "--header",
-                "Resume a closed Claude session (type to filter, Esc to cancel)",
+                "Your sessions: Enter opens a running one or resumes a closed one (type to filter, Esc to cancel)",
             ],
             input="\n".join(f"{k}\t{label}" for k, label in rows),
             stdout=subprocess.PIPE,
@@ -154,7 +159,9 @@ def _recover_popup() -> int:
         key = rows[int(pick) - 1][0] if pick.isdigit() and 0 < int(pick) <= len(rows) else ""
     if not key:
         return 1
-    if key == "all":
+    if key.startswith("live:"):
+        core.goto(core.snapshot(), key.removeprefix("live:"))
+    elif key == "all":
         core.restore(last)
     else:
         c = next(c for c in closed if c.session_id == key)
