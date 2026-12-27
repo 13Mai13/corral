@@ -40,6 +40,8 @@ KEYMAP: dict[str, str] = {
     "c": "clone",
     "m": "mark",
     "t": "note",
+    ">": "wider",
+    "<": "narrower",
     "/": "search",
     "?": "help",
     "escape": "cancel",

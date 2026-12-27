@@ -531,3 +531,18 @@ def test_r_renames_the_selected_session(corral_app, agents, project, wait_for):
     wait_for(
         lambda: "billing fix" in app.screen() and "Rename session" not in app.screen(), what="the new name"
     )
+
+
+def test_greater_and_less_than_widen_and_narrow_the_sidebar(corral_app, agents, project, tmux, wait_for):
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    wait_for(lambda: "alpha" in app.screen(), what="listed")
+
+    def width():
+        return int(tmux("display-message", "-p", "-t", app.sidebar, "#{pane_width}").strip())
+
+    start = width()
+    app.press(">", ">")
+    wait_for(lambda: width() == start + 4, what="a wider sidebar")
+    app.press("<")
+    wait_for(lambda: width() == start + 2, what="a narrower sidebar")

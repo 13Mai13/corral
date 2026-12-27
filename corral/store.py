@@ -30,6 +30,8 @@ def _empty() -> dict[str, Any]:
         "show": "all",  # status filter (Shift+F)
         "sort": "your order",  # sort mode (Shift+S)
         "grouped": False,  # sidebar grouped by folder (G)
+        "width": None,  # sidebar width you chose (< > or a drag); None: the default
+        "window_width": None,  # the window's width when corral last looked
         "collapsed": [],  # folder groups folded away  # GitHub notifications: items, opened, notified, checked_at
     }
 
