@@ -528,4 +528,6 @@ def test_r_renames_the_selected_session(corral_app, agents, project, wait_for):
     app.press("C-u")  # clear the current name
     tmux_type(app, "billing fix")
     app.press("Enter")
-    wait_for(lambda: "billing fix" in app.screen() and "Rename session" not in app.screen(), what="the new name")
+    wait_for(
+        lambda: "billing fix" in app.screen() and "Rename session" not in app.screen(), what="the new name"
+    )
