@@ -75,9 +75,10 @@ def snapshot() -> World:
         s.pending_name = ui["renames"].get(s.pane.id)
         (inside if s.pane.session == CC else outside).append(s)
     inside = ordered(inside, ui.get("order", []), ui.get("pins", []))
-    pins = set(ui.get("pins", []))
+    pins, notes = set(ui.get("pins", [])), ui.get("notes", {})
     for s in inside:
         s.pinned = s.session_id in pins
+        s.note = notes.get(s.session_id, "")
     attach_transcripts(inside)
     for s in inside:  # done / idle: since the last activity
         s.state_since = s.state_since or s.last_active
@@ -144,6 +145,17 @@ def toggle_pin(world: World, session_id: str) -> bool:
         ui["pins"] = pins + [session_id] if pinned else pins
     world.ui["pins"] = ui["pins"]
     return pinned
+
+
+def set_note(session_id: str, note: str) -> None:
+    """Keep a one-line note on a session (an empty note removes it)."""
+    note = " ".join(note.split())
+    with store.update() as ui:
+        notes = ui.setdefault("notes", {})
+        if note:
+            notes[session_id] = note
+        else:
+            notes.pop(session_id, None)
 
 
 def goto_index(world: World, n: int) -> None:

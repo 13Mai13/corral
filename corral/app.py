@@ -15,7 +15,7 @@ from textual.widgets import Input, Label, Static
 from . import core, friendly, github, gitstate, keys, paths, recover, store
 from .cost import CostTracker
 from .gitstate import label
-from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key
+from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key, tags
 from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, how_long, read_claude_sessions
 
 SORT_NAMES = {"needs you": "needs you first", "recent": "recent first", "spend": "spend first"}
@@ -150,7 +150,7 @@ class Rows(Static):
         return max(self.size.height // ROW_HEIGHT, 1)
 
     def is_match(self, s: Session) -> bool:
-        return keys.matches(self.search, s.display_name, os.path.basename(s.cwd))
+        return keys.matches(self.search, s.display_name, os.path.basename(s.cwd), s.note)
 
     def find(self, step: int, start: int | None = None) -> int | None:
         """Index of the next session matching the search, wrapping."""
@@ -163,7 +163,7 @@ class Rows(Static):
         return None
 
     def heights(self) -> list[int]:
-        return [ROW_HEIGHT if isinstance(r, Item) else 1 for r in self.rows]
+        return [(ROW_HEIGHT + bool(r.session.note)) if isinstance(r, Item) else 1 for r in self.rows]
 
     def render(self) -> Text:
         w = max(self.size.width, 10)
@@ -237,6 +237,15 @@ class Rows(Static):
         out.append("\n")
         out.append_text(l2)
         out.append("\n")
+        if s.note:  # a third line: the note, with its #tags picked out
+            l3 = Text(style=row_style)
+            l3.append("      📝 ", style="grey58")
+            for word in s.note.split(" "):
+                l3.append(word + " ", style="bold magenta" if tags(word) else "grey70")
+            l3.truncate(w)
+            l3.pad_right(w - l3.cell_len)
+            out.append_text(l3)
+            out.append("\n")
         return out
 
     def on_click(self, event: events.Click) -> None:
@@ -262,6 +271,7 @@ class Prompt(ModalScreen[str | None]):
     Prompt > Vertical { width: 90%; height: auto; border: round $accent; padding: 0 1; background: $surface; }
     """
     BINDINGS = [Binding("escape", "cancel", show=False)]
+    AUTO_FOCUS = "#in"  # the app sets AUTO_FOCUS = None for its list; this dialog types into its box
 
     def __init__(self, title: str, value: str = "") -> None:
         super().__init__()
@@ -329,6 +339,7 @@ HELP = """\
 
  c          clone: new agent, same folder
  m          mark (x, R act on all marked)
+ t          note (#words are tags)
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
  u          recover closed
@@ -828,6 +839,21 @@ class Sidebar(App):
 
     def do_help(self) -> None:
         self.push_screen(Help())
+
+    def do_note(self) -> None:
+        s = self.rows.current
+        if not s:
+            return
+        sid = s.session_id
+
+        def done(text: str | None) -> None:
+            if text is not None:
+                core.set_note(sid, text)
+                self.tick()
+
+        self.push_screen(
+            Prompt(f"Note for “{s.display_name}” (#words are tags; empty removes it)", s.note), done
+        )
 
     def do_mark(self) -> None:
         s = self.rows.current

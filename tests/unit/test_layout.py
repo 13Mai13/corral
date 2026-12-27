@@ -89,3 +89,11 @@ def test_sorting_by_spend_and_by_recent_activity():
     recent = layout([a, b, c], False, set(), sort=sort_key("recent", costs={}))
     assert [r.session.display_name for r in recent] == ["b", "c", "a"]
     assert sort_key("your order", costs={}) is None
+
+
+def test_tags_are_the_hash_words_in_a_note():
+    from corral.layout import tags
+
+    assert tags("waiting on design review #blocked #Q4") == ["blocked", "q4"]
+    assert tags("issue #12 needs a #review-pass") == ["review-pass"]  # '#12' is an issue number
+    assert tags("") == [] and tags("no tags here") == []

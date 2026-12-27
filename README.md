@@ -120,6 +120,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Tab` / `Shift+Tab` | next / previous session waiting for you |
 | `b` | back to the previous session |
 | `Shift+R` | restart the agent (asks first): it stops and resumes the same conversation, in the same place |
+| `t` | a one-line note on the session, shown under its row; `#words` in it are tags, and `/` finds them (`/#blocked`) |
 | `m` | mark the session (`✓`); with marks, `x` closes and `Shift+R` restarts all of them after one question; `Esc` clears the marks |
 | `c` | clone: a new agent in the same folder, named after this one (`api fix 2`) |
 | `s` | pin the session to the top (📌), or unpin it; pinned ones are 1, 2… so `Alt+1` reaches them |

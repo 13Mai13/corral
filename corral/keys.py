@@ -39,6 +39,7 @@ KEYMAP: dict[str, str] = {
     "R": "restart",
     "c": "clone",
     "m": "mark",
+    "t": "note",
     "/": "search",
     "?": "help",
     "escape": "cancel",
