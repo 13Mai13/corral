@@ -6,6 +6,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- **Notes and tags (`t`):** a one-line note on a session, shown under its row (`📝 design review #blocked`). `#words` are tags, and `/` find searches notes, so `/#blocked` finds every blocked session. Kept across restarts.
 - **Bulk actions (`m`):** mark sessions with `m` (`✓`), then `x` closes or `Shift+R` restarts all of them after one question. `Esc` clears the marks.
 - **Restart an agent (`Shift+R`):** for one that's stuck. It asks first, waits for the old process to exit, then resumes the same conversation in the same folder and place (on stage if it was). It never runs two copies of one conversation: if the old one won't stop, it isn't restarted.
 - **Clone a session (`c`):** a new agent in the same folder with the same agent command, named after the original (`api fix 2`, `api fix 3`…). A fresh conversation, not a copy.
@@ -18,6 +19,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Fixed
 
+- **Renaming from the sidebar (`r`) works again.** The prompt opened but never received your typing (broken since 0.1.0; `/rename` inside Claude always worked).
 - Corral keeps the five most recent distinct damaged copies of `ui.json` byte for byte in `ui.json.broken` and numbered backups. If reading or backing up fails, it continues with default sidebar settings and logs the error once until it changes or a read succeeds. (thanks @Lazarus-coder)
 
 ## [0.2.0] - 2026-12-25

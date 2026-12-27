@@ -25,6 +25,7 @@ def _empty() -> dict[str, Any]:
         "last_open": [],
         "order": [],
         "gh": {},
+        "notes": {},  # session id -> a one-line note; #words in it are tags
         "pins": [],  # pinned session ids, in the order they were pinned
         "show": "all",  # status filter (Shift+F)
         "sort": "your order",  # sort mode (Shift+S)

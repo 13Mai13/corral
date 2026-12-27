@@ -465,3 +465,67 @@ def test_shift_r_restarts_all_the_marked_sessions(corral_app, agents, project, w
         return all(sid in now and now[sid] != pid for sid, pid in ids.items())
 
     wait_for(both_restarted, timeout=20, what="both on their own conversations, in new processes")
+
+
+def add_note(app, text, wait_for):
+    app.press("t")
+    wait_for(lambda: "Note for" in app.screen(), what="the note prompt")
+    for key in ("C-u",):  # start from an empty line
+        app.press(key)
+    tmux_type(app, text)
+    app.press("Enter")
+
+
+def tmux_type(app, text):
+    from conftest import tmux as run_tmux
+
+    run_tmux("send-keys", "-t", app.sidebar, "-l", text)
+
+
+def test_t_adds_a_note_shown_under_the_row_and_kept_after_a_restart(
+    corral_app, agents, project, tmux, wait_for
+):
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    wait_for(lambda: "alpha" in app.screen(), what="listed")
+    add_note(app, "design review #blocked", wait_for)
+    wait_for(lambda: "📝 design review #blocked" in app.screen(), what="the note under the row")
+    tmux("respawn-pane", "-k", "-t", app.sidebar, str(Path(sys.executable).with_name("corral-sidebar")))
+    wait_for(lambda: "📝 design review #blocked" in app.screen(), what="the note after a restart")
+
+
+def test_find_matches_tags_in_notes(corral_app, agents, project, wait_for):
+    app = corral_app()
+    for name in ("alpha", "bravo", "charlie"):
+        agents.start(name, cwd=project(name))
+    wait_for(lambda: "charlie" in app.screen(), what="all listed")
+    app.press("j", "j")
+    add_note(app, "needs a decision #blocked", wait_for)
+    wait_for(lambda: "#blocked" in app.screen(), what="the note")
+    app.press("k", "k")  # move the cursor away from charlie
+    app.press("/")
+    tmux_type(app, "#blocked")
+    app.press("Enter", "x")
+    wait_for(lambda: "Close “charlie”?" in app.screen(), what="find to land on charlie")
+
+
+def test_an_empty_note_removes_it(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    wait_for(lambda: "alpha" in app.screen(), what="listed")
+    add_note(app, "temporary", wait_for)
+    wait_for(lambda: "📝 temporary" in app.screen(), what="the note")
+    add_note(app, "", wait_for)
+    wait_for(lambda: "📝" not in app.screen(), what="the note gone")
+
+
+def test_r_renames_the_selected_session(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("untitled", cwd=project("a"))
+    wait_for(lambda: "untitled" in app.screen(), what="listed")
+    app.press("r")
+    wait_for(lambda: "Rename session" in app.screen(), what="the rename prompt")
+    app.press("C-u")  # clear the current name
+    tmux_type(app, "billing fix")
+    app.press("Enter")
+    wait_for(lambda: "billing fix" in app.screen() and "Rename session" not in app.screen(), what="the new name")
