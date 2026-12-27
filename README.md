@@ -128,7 +128,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Shift+G` | group sessions by folder (on/off); `Space` on a folder header folds or unfolds it |
 | `v` | preview the selected session's screen (live) without putting it on stage |
 | `n` | new session |
-| `u` | recover a closed session |
+| `u` | your sessions: running ones first (`Enter` opens one), then closed ones (`Enter` resumes one) |
 | `g` | GitHub: review requests, comments, mentions |
 | `r` | rename |
 | `x` | close (asks; only `y` confirms, so a stray `Enter` can't) |
