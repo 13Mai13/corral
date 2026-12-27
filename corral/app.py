@@ -70,6 +70,7 @@ class Rows(Static):
         self.pos = 0
         self.grouped = False
         self.collapsed: set[str] = set()
+        self.marked: set[str] = set()  # session ids marked with m, for bulk close / restart
         self.show = "all"  # status filter (Shift+F), see layout.SHOWS
         self.sort = "your order"  # sort mode (Shift+S), see layout.SORTS
         self.stage_id: str | None = None
@@ -79,6 +80,7 @@ class Rows(Static):
     def set_data(self, sessions: list[Session], stage_id: str | None, costs: dict[str, float]) -> None:
         cur = self.current
         self.sessions, self.stage_id, self.costs = sessions, stage_id, costs
+        self.marked &= {s.session_id for s in sessions}  # a closed session can't stay marked
         self.relayout(keep=cur)
 
     def relayout(self, keep: Session | None = None) -> None:
@@ -204,7 +206,7 @@ class Rows(Static):
         row_style = "on grey30" if selected else ("on #1d2b3a" if on_stage else "")
         name_style = "bold yellow" if s.needs_you else ("bold cyan" if on_stage else "")
         l1 = Text(style=row_style)
-        l1.append("▶" if on_stage else " ", style="bold cyan")
+        l1.append("✓" if s.session_id in self.marked else ("▶" if on_stage else " "), style="bold cyan")
         l1.append(f"{item.number:>2} ", style="grey62")
         l1.append(ICONS.get(s.state, "⚪") + " ")
         if s.pinned:
@@ -326,6 +328,7 @@ HELP = """\
  R          restart (same conversation)
 
  c          clone: new agent, same folder
+ m          mark (x, R act on all marked)
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
  u          recover closed
@@ -673,6 +676,22 @@ class Sidebar(App):
             self.action_open()
 
     def do_restart(self) -> None:
+        marked = self.marked_sessions()
+        if marked:  # restart every marked session, with one question
+            targets = [(m.pane_id, m.display_name) for m in marked]
+
+            def restart_all(yes: bool | None) -> None:
+                if yes:
+                    self.rows.marked.clear()
+                    self.flash(f"restarting {len(targets)} sessions…")
+                    self.restart_many_in_background(targets)
+
+            n = len(targets)
+            self.push_screen(
+                Confirm(f"Restart {n} sessions?\nEach resumes its own conversation.\n", yes="restart all"),
+                restart_all,
+            )
+            return
         s = self.rows.current
         if not s:
             return
@@ -686,6 +705,15 @@ class Sidebar(App):
         self.push_screen(
             Confirm(f"Restart “{name}”?\nIt stops and resumes the same conversation.\n", yes="restart"), done
         )
+
+    @work(thread=True, group="restart")
+    def restart_many_in_background(self, targets: list[tuple[str, str]]) -> None:
+        """One after another, each waiting for its old process (core.restart): never two copies."""
+        stuck = [name for pane, name in targets if not core.restart(core.snapshot(), pane)]
+        if stuck:
+            self.call_from_thread(
+                self.flash, f"not restarted (didn't stop in time): {', '.join(stuck)}", style="red"
+            )
 
     @work(thread=True, group="restart")
     def restart_in_background(self, pane: str, name: str) -> None:
@@ -801,7 +829,19 @@ class Sidebar(App):
     def do_help(self) -> None:
         self.push_screen(Help())
 
+    def do_mark(self) -> None:
+        s = self.rows.current
+        if s:
+            self.rows.marked.symmetric_difference_update({s.session_id})
+            self.rows.refresh()
+
+    def marked_sessions(self) -> list[Session]:
+        return [s for s in self.rows.sessions if s.session_id in self.rows.marked]
+
     def do_cancel(self) -> None:
+        if self.rows.marked:
+            self.rows.marked.clear()
+            self.rows.refresh()
         if self.rows.search:
             self.rows.search = ""
             self.rows.refresh()
@@ -871,6 +911,22 @@ class Sidebar(App):
         self.push_screen(Prompt("Rename session", s.display_name), done)
 
     def action_kill(self) -> None:
+        marked = self.marked_sessions()
+        if marked:  # close every marked session, with one question
+            panes = [m.pane_id for m in marked]
+
+            def close_all(yes: bool | None) -> None:
+                if yes:
+                    for pane in panes:
+                        core.kill(pane)
+                    self.rows.marked.clear()
+                    self.tick()
+
+            n = len(panes)
+            self.push_screen(
+                Confirm(f"Close {n} sessions?\nu brings them back.\n", yes="close all"), close_all
+            )
+            return
         s = self.rows.current
         if not s:
             return

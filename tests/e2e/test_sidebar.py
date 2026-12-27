@@ -422,3 +422,46 @@ def test_c_clones_the_selected_session(corral_app, agents, project, wait_for):
     wait_for(lambda: "api fix" in app.screen(), what="listed")
     app.press("c")
     wait_for(lambda: "api fix 2" in app.screen(), what="the clone in the list")
+
+
+def test_m_marks_sessions_and_x_closes_all_the_marked_ones(corral_app, agents, project, wait_for):
+    app = corral_app()
+    for name in ("alpha", "bravo", "charlie"):
+        agents.start(name, cwd=project(name))
+    wait_for(lambda: "charlie" in app.screen(), what="all listed")
+    app.press("m", "j", "j", "m")  # mark alpha and charlie
+    wait_for(lambda: "✓" in row_of(app, "alpha") and "✓" in row_of(app, "charlie"), what="two marks")
+    assert "✓" not in row_of(app, "bravo")
+    app.press("x")
+    wait_for(lambda: "Close 2 sessions?" in app.screen(), what="one question for all of them")
+    app.press("y")
+    wait_for(lambda: [s.display_name for s in core.snapshot().sessions] == ["bravo"], what="only bravo left")
+
+
+def test_escape_clears_the_marks(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    wait_for(lambda: "alpha" in app.screen(), what="listed")
+    app.press("m")
+    wait_for(lambda: "✓" in row_of(app, "alpha"), what="marked")
+    app.press("Escape")
+    wait_for(lambda: "✓" not in row_of(app, "alpha"), what="marks cleared")
+
+
+def test_shift_r_restarts_all_the_marked_sessions(corral_app, agents, project, wait_for):
+    import os
+
+    app = corral_app(env={**os.environ, "CORRAL_AGENT_CMD": f"{sys.executable} -m corral.fakeagent"})
+    a = agents.start("alpha", cwd=project("a"))
+    b = agents.start("bravo", cwd=project("b"))
+    ids = {a.session_id: a.pid, b.session_id: b.pid}
+    wait_for(lambda: "bravo" in app.screen(), what="listed")
+    app.press("m", "j", "m", "R")
+    wait_for(lambda: "Restart 2 sessions?" in app.screen(), what="one question for both")
+    app.press("y")
+
+    def both_restarted():
+        now = {s.session_id: s.pid for s in core.snapshot().sessions}
+        return all(sid in now and now[sid] != pid for sid, pid in ids.items())
+
+    wait_for(both_restarted, timeout=20, what="both on their own conversations, in new processes")
