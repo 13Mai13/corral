@@ -4,6 +4,7 @@ Pure: the sidebar draws whatever rows this returns, and the cursor moves over th
 """
 
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -27,6 +28,12 @@ class Group:
 
 
 PINNED = "📌 pinned"
+
+
+def tags(note: str) -> list[str]:
+    """The #words in a session's note, lower-cased: '#blocked #Q4' → ['blocked', 'q4'].
+    A '#' followed only by digits is an issue number, not a tag."""
+    return [t.lower() for t in re.findall(r"(?<![\w#])#([A-Za-z][\w-]*)", note or "")]
 
 
 def group_of(session) -> str:

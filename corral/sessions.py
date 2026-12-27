@@ -32,6 +32,7 @@ class Session:
     state_since: float = 0.0  # seconds; when the session entered its current state
     doing: str | None = None  # the tool step it's running, e.g. "Bash pytest -x"
     pinned: bool = False  # pinned to the top (s)
+    note: str = ""  # a one-line note (t); #words are tags
     git: object = None  # gitstate.GitState of its folder (looked up by the sidebar, not by commands)
     cost_today: float = 0.0
     extra: dict = field(default_factory=dict)
