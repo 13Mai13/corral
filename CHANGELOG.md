@@ -15,6 +15,10 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 - **SECURITY.md:** how to report a vulnerability privately (first reply within a week), and what corral trusts and doesn't.
 - **Terminals** section in the README: the Option-as-Alt setting per macOS terminal, and which are tested.
 
+### Fixed
+
+- Corral keeps the five most recent distinct damaged copies of `ui.json` byte for byte in `ui.json.broken` and numbered backups. If reading or backing up fails, it continues with default sidebar settings and logs the error once until it changes or a read succeeds.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
