@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from . import friendly, paths
+from . import friendly, keys, paths
 
 
 def _exe(name: str) -> str:
@@ -27,12 +27,13 @@ def _tmux(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["tmux", *args], capture_output=True, text=True)
 
 
-def key_bindings(session: str, ctl: str) -> list[list[str]]:
+def key_bindings(session: str, ctl: str, global_keys: dict[str, str] | None = None) -> list[list[str]]:
     """The tmux commands that bind the global keys, only inside `session`.
 
     Laid out for a small split keyboard: one modifier (Alt) plus thumb or home-row keys.
     Skips the Alt keys Claude's prompt uses (Alt+b/f/d word moves, Alt+Enter newline, Alt+p/t).
-    `ctl` is a ready-to-run shell command for corral-ctl.
+    `ctl` is a ready-to-run shell command for corral-ctl. `global_keys` (key → action)
+    replaces the default keys, from keys.toml.
     """
     only = f"#{{==:#{{session_name}},{session}}}"
 
@@ -44,15 +45,17 @@ def key_bindings(session: str, ctl: str) -> list[list[str]]:
 
     popup = "display-popup -E -w 80% -h 70% -T ' sessions ' " + shlex.quote(f"{ctl} recover-popup")
     gh_popup = "display-popup -E -w 80% -h 70% -T ' GitHub ' " + shlex.quote(f"{ctl} github-popup")
-    cmds = [
-        bind("M-Space", run("toggle #{pane_id}")),
-        bind("M-Tab", run("next-waiting")),
-        bind("M-.", run("cycle 1")),
-        bind("M-,", run("cycle -1")),
-        bind("M-z", run("zoom")),
-        bind("M-u", popup),
-        bind("M-g", gh_popup),
-    ]
+    actions = {
+        "toggle": run("toggle #{pane_id}"),
+        "next-waiting": run("next-waiting"),
+        "next": run("cycle 1"),
+        "previous": run("cycle -1"),
+        "zoom": run("zoom"),
+        "sessions": popup,
+        "github": gh_popup,
+    }
+    chosen = keys.GLOBAL_KEYS if global_keys is None else global_keys
+    cmds = [bind(key, actions[action]) for key, action in chosen.items()]
     cmds += [bind(f"M-{n}", run(f"goto {n}")) for n in range(1, 10)]
     return cmds
 
@@ -74,9 +77,10 @@ def configure(session: str, ctl: str) -> None:
         ["set-hook", "-t", session, "pane-exited", f"run-shell -b {shlex.quote(f'{ctl} refill')}"],
     ):
         _tmux(*args)
-    for key in LEGACY_KEYS:
-        _tmux("unbind", "-n", key)
-    for args in key_bindings(session, ctl):
+    chosen = keys.load().globals
+    for key in LEGACY_KEYS + [k for k in keys.GLOBAL_KEYS if k not in chosen]:
+        _tmux("unbind", "-n", key)  # a default key you moved goes back to the app
+    for args in key_bindings(session, ctl, chosen):
         _tmux(*args)
 
 

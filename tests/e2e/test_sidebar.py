@@ -531,3 +531,16 @@ def test_r_renames_the_selected_session(corral_app, agents, project, wait_for):
     wait_for(
         lambda: "billing fix" in app.screen() and "Rename session" not in app.screen(), what="the new name"
     )
+
+
+def test_keys_from_keys_toml_replace_the_defaults(corral_app, agents, project, keys_file, wait_for):
+    keys_file.write_text('[sidebar]\npin = "p"\n')
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    agents.start("bravo", cwd=project("b"))
+    wait_for(lambda: "bravo" in app.screen(), what="listed")
+    app.press("j", "s")  # s no longer pins
+    time.sleep(0.5)
+    assert "📌" not in app.screen()
+    app.press("p")
+    wait_for(lambda: "📌" in app.screen(), what="pinned with p")
