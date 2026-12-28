@@ -602,3 +602,35 @@ def test_semicolon_opens_a_command_palette_that_runs_actions(corral_app, agents,
     wait_for(lambda: "Pin to the top" in app.screen(), what="typing to narrow it to the pin command")
     app.press("Enter")
     wait_for(lambda: "📌" in row_of(app, "alpha"), what="the pin action to run")
+
+
+def test_a_background_agent_that_finishes_sends_a_desktop_notification(
+    corral_app, agents, project, notifications, wait_for
+):
+    app = corral_app()
+    watched = agents.start("watched", cwd=project("a"), work=3)
+    busy = agents.start("busy", cwd=project("b"), work=3)
+    wait_for(lambda: "busy" in app.screen(), what="listed")
+    app.press("Space")  # the first row, "watched", goes on stage; "busy" stays in the background
+    agents.type(busy, "a task")
+    wait_for(lambda: "working" in second_line(app, "busy"), what="busy working")
+    sent = wait_for(notifications, timeout=15, what="the notification")
+    assert sent[0][-2:] == ["✅ busy finished", "ready for you"]
+    agents.type(watched, "a task")  # the one on stage: you're watching it, no notification
+    wait_for(lambda: "working" in second_line(app, "watched"), what="watched working")
+    wait_for(lambda: "working" not in second_line(app, "watched"), what="watched finished")
+    time.sleep(1.5)  # a tick or two later
+    assert len(notifications()) == 1
+
+
+def test_a_permission_request_in_the_background_sends_a_notification_saying_what_it_asks(
+    corral_app, agents, project, notifications, wait_for
+):
+    app = corral_app()
+    agents.start("watched", cwd=project("a"))
+    asking = agents.start("asking", cwd=project("b"))
+    wait_for(lambda: "asking" in app.screen(), what="listed")
+    app.press("Space")  # "watched" on stage
+    agents.type(asking, "/ask Bash")
+    sent = wait_for(notifications, timeout=15, what="the notification")
+    assert sent[0][-2:] == ["🔴 asking needs you", "Claude needs your permission to use Bash"]
