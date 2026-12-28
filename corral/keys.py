@@ -47,6 +47,7 @@ KEYMAP: dict[str, str] = {
     "c": "clone",
     "m": "mark",
     "t": "note",
+    "d": "density",
     ";": "palette",
     "/": "search",
     "?": "help",
@@ -164,6 +165,7 @@ TITLES = {
     "clone": "Clone: new agent, same folder",
     "mark": "Mark (close / restart all marked)",
     "note": "Note and #tags",
+    "density": "Compact / expanded rows",
     "move_down": "Move session down",
     "move_up": "Move session up",
 }
