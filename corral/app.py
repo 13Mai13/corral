@@ -436,6 +436,7 @@ HELP = """\
  c          clone: new agent, same folder
  m          mark (x, R act on all marked)
  t          note (#words are tags)
+ D          do not disturb for an hour / end
  < >        narrower / wider sidebar
  d          compact / expanded rows
  ;          command palette: find any action
@@ -611,10 +612,18 @@ class Sidebar(App):
 
     def _announce(self, w: core.World, stage: str | None) -> None:
         """A desktop notification for each session that just finished in the background."""
-        policy = self.settings.notifications
-        for title, text, pane in attention.to_notify(self.last_states, w.sessions, stage, policy):
-            notify_mac(title, text, pane, policy.sound)  # clicking it opens that session
+        events = attention.to_notify(self.last_states, w.sessions, stage, self.settings.notifications)
         self.last_states = {s.session_id: s.state for s in w.sessions}
+        if events or w.ui.get("held"):  # (held ones go out as a summary once it's over)
+            self._send(events)
+
+    def _send(self, events: list[attention.Notification]) -> None:
+        """Every notification goes through here, so do not disturb can hold them back."""
+        with store.update() as ui:
+            quiet = float(ui.get("quiet_until") or 0)
+            send, ui["held"] = attention.hold_or_send(events, time.time(), quiet, list(ui.get("held") or []))
+        for title, text, pane in send:
+            notify_mac(title, text, pane, self.settings.notifications.sound)  # a click opens `pane`
 
     def _mark_seen(self, w: core.World) -> None:
         now = time.time()
@@ -708,7 +717,7 @@ class Sidebar(App):
             )
             gh["checked_at"] = time.time()
         if new and self.settings.notifications.github:
-            notify_mac(*github.summary(new), sound=self.settings.notifications.sound)
+            self._send([(*github.summary(new), None)])
 
     def _draw_header(self, total: float, ready: bool) -> None:
         width = max(self.size.width - 2, 10)
@@ -722,7 +731,16 @@ class Sidebar(App):
         t.append("\n")
         t.append_text(bar(frac, width))
         t.append_text(self._github_line())
+        t.append_text(self._quiet_line())
         self.query_one("#header", Static).update(t)
+
+    def _quiet_line(self) -> Text:
+        """`🔕 quiet until 15:30` while do not disturb is on."""
+        until = float((self.world.ui.get("quiet_until") if self.world else 0) or 0)
+        if until <= time.time():
+            return Text()
+        clock = time.strftime("%H:%M", time.localtime(until))
+        return Text.assemble("\n", (f"🔕 quiet until {clock}", "bold"), ("  D to end", "grey50"))
 
     def _github_line(self) -> Text:
         """`🔔 3 on GitHub  g` under the bar, once the first check has run."""
@@ -744,10 +762,8 @@ class Sidebar(App):
         if not due:
             return
         if self.settings.notifications.spend:
-            notify_mac(
-                "Claude spend",
-                f"${total:,.2f} of ${paths.DAILY_CAP:,.0f} today ({pct:.0f}%)",
-                sound=self.settings.notifications.sound,
+            self._send(
+                [("Claude spend", f"${total:,.2f} of ${paths.DAILY_CAP:,.0f} today ({pct:.0f}%)", None)]
             )
         with store.update() as ui:
             ui["notified"] = {day: sorted(done | set(due))}
@@ -980,6 +996,13 @@ class Sidebar(App):
     def do_palette(self) -> None:
         if not CommandPalette.is_open(self):
             self.push_screen(CommandPalette(providers=[CorralCommands], placeholder="type a command…"))
+
+    def do_quiet(self) -> None:
+        """Do not disturb for an hour, or end it (held notifications then come as one summary)."""
+        quiet = float(store.load().get("quiet_until") or 0) > time.time()
+        core.set_quiet(None if quiet else 60)
+        self.flash("notifications on" if quiet else "🔕 quiet for an hour · D to end it")
+        self.tick()
 
     def do_note(self) -> None:
         s = self.rows.current

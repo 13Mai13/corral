@@ -64,3 +64,28 @@ def test_turned_off_events_and_muted_folders_stay_quiet():
         "✅ done finished"
     ]
     assert to_notify(before, now, None, Notifications(mute=["/work"])) == []
+
+
+def test_do_not_disturb_holds_notifications_and_sums_them_up_after():
+    from corral.attention import hold_or_send
+
+    events = [("✅ api finished", "ready for you", "%1"), ("🔴 web needs you", "allow?", "%2")]
+    send, held = hold_or_send(events, now=100.0, quiet_until=200.0, held=[])
+    assert send == [] and held == ["✅ api finished", "🔴 web needs you"]
+    send, held = hold_or_send([], now=300.0, quiet_until=200.0, held=held)
+    assert send == [("🔕 While you were away", "✅ api finished · 🔴 web needs you", None)] and held == []
+
+
+def test_a_long_summary_says_how_many_more():
+    from corral.attention import hold_or_send
+
+    held = [f"✅ s{i} finished" for i in range(6)]
+    (summary,), _ = hold_or_send([], now=1.0, quiet_until=0.0, held=held)
+    assert summary[1] == "✅ s0 finished · ✅ s1 finished · ✅ s2 finished · and 3 more"
+
+
+def test_without_do_not_disturb_notifications_go_straight_out():
+    from corral.attention import hold_or_send
+
+    events = [("✅ api finished", "ready for you", "%1")]
+    assert hold_or_send(events, now=1.0, quiet_until=0.0, held=[]) == (events, [])

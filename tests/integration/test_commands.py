@@ -166,3 +166,15 @@ def test_show_ignores_a_pane_that_is_gone(command, agents, project):
     command("corral-ctl", "goto", "1")
     assert command("corral-ctl", "show", "%999").returncode == 0  # the session closed since
     assert core.snapshot().stage.id == first.pane
+
+
+def test_dnd_silences_for_some_minutes_and_off_ends_it(command):
+    import time
+
+    from corral import store
+
+    command("corral", "--no-attach")
+    assert command("corral-ctl", "dnd", "30").returncode == 0
+    assert abs(store.load()["quiet_until"] - (time.time() + 1800)) < 30
+    assert command("corral-ctl", "dnd", "off").returncode == 0
+    assert store.load()["quiet_until"] == 0

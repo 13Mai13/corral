@@ -318,6 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("n", type=int)
     c = sub.add_parser("cycle")
     c.add_argument("step", type=int)
+    dnd = sub.add_parser("dnd")  # do not disturb: for N minutes, or off
+    dnd.add_argument("minutes")
     sh = sub.add_parser("show")  # what clicking a notification runs
     sh.add_argument("pane")
     pv = sub.add_parser("preview")
@@ -354,6 +356,19 @@ def main(argv: list[str] | None = None) -> int:
         return _preview(args.pane)
     if args.cmd == "status":
         return _status()
+    if args.cmd == "dnd":
+        if args.minutes == "off":
+            core.set_quiet(None)
+            print("notifications on")
+            return 0
+        try:
+            minutes = float(args.minutes)
+        except ValueError:
+            print("corral-ctl dnd: give minutes (like 60) or off", file=sys.stderr)
+            return 2
+        until = core.set_quiet(minutes)
+        print(f"do not disturb until {time.strftime('%H:%M', time.localtime(until))}")
+        return 0
 
     w = core.snapshot()
     if args.cmd == "goto":
