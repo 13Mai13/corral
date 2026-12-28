@@ -13,7 +13,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import core, friendly, github, gitstate, keys, paths, recover, store
+from . import attention, core, friendly, github, gitstate, keys, paths, recover, store
 from .cost import CostTracker
 from .gitstate import label
 from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key, tags
@@ -464,6 +464,7 @@ class Sidebar(App):
     ENABLE_COMMAND_PALETTE = False
     AUTO_FOCUS = None
     HINT = "␣ open  f full  n new  u recover\nr rename  x close  /find  ?help"
+    last_states: dict[str, str] = {}  # session id → state at the last tick (see attention)
     keymap: dict[str, str] = keys.KEYMAP  # yours from keys.toml, once mounted
 
     def __init__(self) -> None:
@@ -547,11 +548,18 @@ class Sidebar(App):
         stage_s = w.by_pane(st.id) if st else None
         core.set_stage_title(stage_s.display_name if stage_s else "")
         self.world = w
+        self._announce(w, st.id if st else None)
         total, per_session, ready = self.tracker.snapshot()
         self.query_one(Rows).set_data(w.sessions, st.id if st else None, per_session)
         self._draw_legend()
         self._draw_header(total, ready)
         self._check_cap(total, ready)
+
+    def _announce(self, w: core.World, stage: str | None) -> None:
+        """A desktop notification for each session that just finished in the background."""
+        for title, text in attention.to_notify(self.last_states, w.sessions, stage):
+            notify_mac(title, text)
+        self.last_states = {s.session_id: s.state for s in w.sessions}
 
     def _mark_seen(self, w: core.World) -> None:
         now = time.time()
