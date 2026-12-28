@@ -92,6 +92,16 @@ for key in ("TMUX", "TMUX_PANE", "CC_SIDEBAR_STATE", "CC_SIDEBAR_SESSION"):
 
 
 @pytest.fixture
+def terminal_notifier():
+    """terminal-notifier is installed (a fake that records its calls, like the others)."""
+    fake = BIN / "terminal-notifier"
+    fake.write_text((BIN / "osascript").read_text().replace("'osascript'", "'terminal-notifier'"))
+    fake.chmod(0o755)
+    yield fake
+    fake.unlink(missing_ok=True)
+
+
+@pytest.fixture
 def keys_file():
     """Where your keys.toml goes in the test world; removed afterwards."""
     path = CONFIG_DIR / "keys.toml"

@@ -634,3 +634,22 @@ def test_a_permission_request_in_the_background_sends_a_notification_saying_what
     agents.type(asking, "/ask Bash")
     sent = wait_for(notifications, timeout=15, what="the notification")
     assert sent[0][-2:] == ["🔴 asking needs you", "Claude needs your permission to use Bash"]
+
+
+def test_clicking_a_notification_opens_that_session(
+    corral_app, agents, project, notifications, terminal_notifier, wait_for
+):
+    import subprocess
+
+    app = corral_app()
+    agents.start("watched", cwd=project("a"))
+    busy = agents.start("busy", cwd=project("b"), work=3)
+    wait_for(lambda: "busy" in app.screen(), what="listed")
+    app.press("Space")  # "watched" on stage
+    agents.type(busy, "a task")
+    sent = wait_for(notifications, timeout=15, what="the notification")
+    argv = sent[0]
+    assert argv[0] == "terminal-notifier"
+    click = dict(zip(argv[1::2], argv[2::2], strict=True))["-execute"]
+    subprocess.run(["sh", "-c", click], check=True)  # what terminal-notifier runs on a click
+    assert core.snapshot().stage.id == busy.pane
