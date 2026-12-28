@@ -169,6 +169,10 @@ def main(argv: list[str] | None = None) -> int:
         _tmux("set", "-w", "-t", f"{session}:main", "@cc_main", "1")
         _tmux("set", "-p", "-t", f"{session}:main.{{top-left}}", "@cc_role", "sidebar")
     configure(session, ctl)
+    if sys.stdin.isatty():  # only with someone to answer: asks once, the first time it matters
+        from . import core
+
+        core.offer_adoption(input)
 
     if "--no-attach" in argv:
         return 0
