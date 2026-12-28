@@ -19,9 +19,10 @@ import pytest
 WORLD = Path(tempfile.mkdtemp(prefix="corral-tests-"))
 CLAUDE_DIR = WORLD / "claude"
 STATE_DIR = WORLD / "state"
+CONFIG_DIR = WORLD / "config"
 TMUX_DIR = WORLD / "tmux"
 BIN = WORLD / "bin"
-for d in (CLAUDE_DIR / "sessions", CLAUDE_DIR / "projects", STATE_DIR, TMUX_DIR, BIN):
+for d in (CLAUDE_DIR / "sessions", CLAUDE_DIR / "projects", STATE_DIR, CONFIG_DIR, TMUX_DIR, BIN):
     d.mkdir(parents=True, exist_ok=True)
 
 # The real Claude must never start inside tests: a stub that refuses comes first on PATH.
@@ -79,6 +80,7 @@ print("\\n".join(out))
 os.environ.update(
     CLAUDE_CONFIG_DIR=str(CLAUDE_DIR),
     CORRAL_STATE=str(STATE_DIR),
+    CORRAL_CONFIG=str(CONFIG_DIR),
     TMUX_TMPDIR=str(TMUX_DIR),
     CORRAL_NO_ADOPT="1",
     CORRAL_GH_POLL="0",
@@ -87,6 +89,14 @@ os.environ.update(
 )
 for key in ("TMUX", "TMUX_PANE", "CC_SIDEBAR_STATE", "CC_SIDEBAR_SESSION"):
     os.environ.pop(key, None)
+
+
+@pytest.fixture
+def keys_file():
+    """Where your keys.toml goes in the test world; removed afterwards."""
+    path = CONFIG_DIR / "keys.toml"
+    yield path
+    path.unlink(missing_ok=True)
 
 
 def pytest_collection_modifyitems(config, items):

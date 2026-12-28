@@ -155,6 +155,29 @@ full screen, and `Alt+Space` brings the sidebar back. The `Alt` keys only apply 
 session. In any other tmux session they behave as before. On macOS, your terminal has to send
 Option as `Alt`; see [Terminals](#terminals).
 
+### Your own keys
+
+Put the keys you want in `~/.config/corral/keys.toml` (or `$XDG_CONFIG_HOME/corral/keys.toml`),
+then restart corral. Name an action and give it a key or a list of keys. Those replace the
+action's own keys, and everything you don't name keeps its default:
+
+```toml
+[sidebar]
+pin = "p"
+kill = ["X", "delete"]
+
+[global]            # tmux key names: M- is Alt
+zoom = "M-m"
+```
+
+Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
+`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `preview`, `group`, `pin`,
+`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `palette`, `search`, `help`, `cancel`.
+Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
+
+If a key you pick already belonged to another action, it moves to yours. `corral doctor` lists
+anything it couldn't use (an unknown action, a key that moved, a file that doesn't parse).
+
 ### Terminals
 
 corral runs inside tmux, so the terminal mostly doesn't matter. Two things do:

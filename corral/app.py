@@ -273,12 +273,12 @@ class CorralCommands(Provider):
         return lambda: getattr(self.app, f"do_{action}")()
 
     async def discover(self) -> Hits:
-        for e in keys.palette_entries():
+        for e in keys.palette_entries(self.app.keymap):
             yield DiscoveryHit(f"{e.title}  ({e.key})", self._command(e.action), help=f"key: {e.key}")
 
     async def search(self, query: str) -> Hits:
         matcher = self.matcher(query)
-        for e in keys.palette_entries():
+        for e in keys.palette_entries(self.app.keymap):
             text = f"{e.title}  ({e.key})"
             score = matcher.match(text)
             if score > 0:
@@ -436,6 +436,7 @@ class Sidebar(App):
     ENABLE_COMMAND_PALETTE = False
     AUTO_FOCUS = None
     HINT = "␣ open  f full  n new  u recover\nr rename  x close  /find  ?help"
+    keymap: dict[str, str] = keys.KEYMAP  # yours from keys.toml, once mounted
 
     def __init__(self) -> None:
         super().__init__()
@@ -471,6 +472,10 @@ class Sidebar(App):
             yield FindLine()
 
     def on_mount(self) -> None:
+        custom = keys.load()
+        self.keymap = custom.sidebar
+        if custom.problems:
+            self.flash("keys.toml has problems: see corral doctor", timeout=8.0, style="bold yellow")
         ui = store.load()
         self.rows.grouped, self.rows.collapsed = bool(ui.get("grouped")), set(ui.get("collapsed") or [])
         self.rows.show = ui.get("show") if ui.get("show") in SHOWS else "all"
@@ -657,7 +662,7 @@ class Sidebar(App):
             return
         ch = event.character
         key = ch if ch and len(ch) == 1 and ch.isprintable() and ch != " " else event.key
-        action = keys.action_for(key)
+        action = keys.action_for(key, self.keymap)
         if action is None:
             return
         event.stop()
