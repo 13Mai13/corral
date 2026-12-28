@@ -51,3 +51,19 @@ def hold_or_send(
         return events, []
     shown = " · ".join(held[:3]) + (f" · and {len(held) - 3} more" if len(held) > 3 else "")
     return [("🔕 While you were away", shown, None), *events], []
+
+
+def short_status(sessions) -> str:
+    """`🔴1 🟡2 🟢3`: asking, done and waiting for you, working (🟠 may be stuck). Empty
+    when there's nothing to say. For a tmux status line (corral-ctl status --short)."""
+    counts = {"🔴": 0, "🟡": 0, "🟠": 0, "🟢": 0}
+    for s in sessions:
+        if s.state == PERMISSION:
+            counts["🔴"] += 1
+        elif s.state == WAITING:
+            counts["🟡"] += 1
+        elif state_key(s) == STUCK:
+            counts["🟠"] += 1
+        elif s.state == WORKING:
+            counts["🟢"] += 1
+    return " ".join(f"{icon}{n}" for icon, n in counts.items() if n)

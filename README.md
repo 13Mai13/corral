@@ -183,6 +183,17 @@ Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`
 If a key you pick already belonged to another action, it moves to yours. `corral doctor` lists
 anything it couldn't use (an unknown action, a key that moved, a file that doesn't parse).
 
+### Counts in your tmux status bar
+
+`corral-ctl status --short` prints one line of counts, like `🔴1 🟡2 🟢3` (asking, done and
+waiting for you, working; 🟠 may be stuck), or nothing when no one needs you. Put it in any
+tmux status line, so you see it in other tmux sessions too. In `~/.tmux.conf`:
+
+```tmux
+set -g status-right "#(corral-ctl status --short) %H:%M"
+set -g status-interval 5
+```
+
 ### Terminals
 
 corral runs inside tmux, so the terminal mostly doesn't matter. Two things do:

@@ -24,6 +24,7 @@ from .sessions import (
     attach_transcripts,
     derive_state,
     input_is_empty,
+    may_be_stuck,
     moved,
     ordered,
     read_claude_sessions,
@@ -177,6 +178,13 @@ def move_session(world: World, session_id: str, step: int) -> None:
     with store.update() as ui:
         ui["order"] = ids
     world.ui["order"] = ids
+
+
+def mark_stuck(world: World, after_minutes: float) -> None:
+    """Flag working sessions with no activity for `after_minutes` (0: never)."""
+    now = time.time()
+    for s in world.sessions:
+        s.stuck = may_be_stuck(s.state, s.last_active, now, after_minutes * 60)
 
 
 def set_quiet(minutes: float | None) -> float:
