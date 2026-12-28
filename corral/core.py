@@ -7,6 +7,7 @@ import math
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -350,6 +351,38 @@ def refill(world: World) -> None:
         tmux.run("set-option", "-p", "-t", new, "@cc_role", "placeholder")
         _fit_sidebar(sb.id)
     set_stage_title("")
+
+
+KEEP_SESSION = "claude"  # where running agents go when corral stops or is uninstalled
+
+
+def release(panes: list[str]) -> None:
+    """Move these panes out of corral into a plain tmux session (KEEP_SESSION), where they
+    keep running. Starting corral again can move them back in (see adopt)."""
+    if not panes:
+        return
+    created = not _has_session(KEEP_SESSION)
+    if created:  # a detached session to hold them; it starts with one throwaway window
+        tmux.run("new-session", "-d", "-s", KEEP_SESSION)
+    for pane in panes:
+        tmux.run("break-pane", "-d", "-s", pane, "-t", f"{KEEP_SESSION}:")
+    if created:
+        tmux.run("kill-window", "-t", f"{KEEP_SESSION}:^")
+
+
+def _has_session(name: str) -> bool:
+    return subprocess.run(["tmux", "has-session", "-t", f"={name}"], capture_output=True).returncode == 0
+
+
+def stop() -> int | None:
+    """Close corral, leaving every agent running in KEEP_SESSION. Returns how many were
+    moved, or None if corral isn't running."""
+    if not _has_session(CC):
+        return None
+    world = snapshot()
+    release([s.pane_id for s in world.sessions])
+    tmux.run("kill-session", "-t", f"={CC}")
+    return len(world.sessions)
 
 
 def adopt(world: World) -> int:
