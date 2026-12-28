@@ -8,6 +8,7 @@ from rich.text import Text
 from textual import events, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
+from textual.command import CommandPalette, DiscoveryHit, Hit, Hits, Provider
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
@@ -265,6 +266,25 @@ class Rows(Static):
             y -= h
 
 
+class CorralCommands(Provider):
+    """The command palette's entries: every sidebar action, with the key that does it."""
+
+    def _command(self, action: str):
+        return lambda: getattr(self.app, f"do_{action}")()
+
+    async def discover(self) -> Hits:
+        for e in keys.palette_entries():
+            yield DiscoveryHit(f"{e.title}  ({e.key})", self._command(e.action), help=f"key: {e.key}")
+
+    async def search(self, query: str) -> Hits:
+        matcher = self.matcher(query)
+        for e in keys.palette_entries():
+            text = f"{e.title}  ({e.key})"
+            score = matcher.match(text)
+            if score > 0:
+                yield Hit(score, matcher.highlight(text), self._command(e.action), help=f"key: {e.key}")
+
+
 class Prompt(ModalScreen[str | None]):
     DEFAULT_CSS = """
     Prompt { align: center middle; }
@@ -341,6 +361,7 @@ HELP = """\
  m          mark (x, R act on all marked)
  t          note (#words are tags)
  < >        narrower / wider sidebar
+ ;          command palette: find any action
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
  u          recover closed
@@ -848,6 +869,10 @@ class Sidebar(App):
     def do_narrower(self) -> None:
         if self.world:
             core.resize_sidebar(self.world, -2)
+
+    def do_palette(self) -> None:
+        if not CommandPalette.is_open(self):
+            self.push_screen(CommandPalette(providers=[CorralCommands], placeholder="type a command…"))
 
     def do_note(self) -> None:
         s = self.rows.current
