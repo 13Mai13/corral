@@ -7,6 +7,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 ### Added
 
 - **Compact rows (`d`):** one line per session (number, icon, name, `idle 3m`), twice as many on screen; `d` again for the full rows. Remembered.
+- **Command palette (`;`):** find and run any sidebar action by typing a few letters; each entry shows its key, so you learn them as you go.
 - **One list of all your sessions (`u`):** running ones first (`● running`; Enter puts it on stage), then everything open last time, then closed ones (Enter resumes it).
 - **Notes and tags (`t`):** a one-line note on a session, shown under its row (`📝 design review #blocked`). `#words` are tags, and `/` find searches notes, so `/#blocked` finds every blocked session. Kept across restarts.
 - **Bulk actions (`m`):** mark sessions with `m` (`✓`), then `x` closes or `Shift+R` restarts all of them after one question. `Esc` clears the marks.

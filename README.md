@@ -135,6 +135,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `r` | rename |
 | `x` | close (asks; only `y` confirms, so a stray `Enter` can't) |
 | `/` | find by name or folder as you type. `Enter` keeps it, `Esc` undoes it |
+| `;` | command palette: type a few letters of any action (`pin`, `restart`…) and press Enter; each entry shows its key |
 | `?` | help |
 
 Anywhere in corral, one modifier (`Alt`) plus a thumb or home-row key:
