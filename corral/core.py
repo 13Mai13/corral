@@ -90,8 +90,33 @@ def snapshot() -> World:
 # ---- moving panes -------------------------------------------------------------------
 
 
-def _fit_sidebar(sb_id: str) -> None:
-    tmux.run("resize-pane", "-t", sb_id, "-x", str(paths.SIDEBAR_WIDTH))
+MIN_WIDTH = 20
+
+
+def preferred_width() -> int:
+    """The sidebar's width: the one you chose (with < > or by dragging), else the default."""
+    return store.load().get("width") or paths.SIDEBAR_WIDTH
+
+
+def _fit_sidebar(sb_id: str, width: int | None = None) -> None:
+    tmux.run("resize-pane", "-t", sb_id, "-x", str(width or preferred_width()))
+
+
+def _window_width(pane_id: str) -> int:
+    out = tmux.run("display-message", "-p", "-t", pane_id, "#{window_width}").strip()
+    return int(out) if out.isdigit() else 0
+
+
+def resize_sidebar(world: World, step: int) -> None:
+    """Widen (step > 0) or narrow the sidebar, and remember the width."""
+    sb = world.sidebar
+    if not sb or is_zoomed(sb.window):
+        return
+    room = _window_width(sb.id) - MIN_WIDTH  # leave the stage some room too
+    width = max(MIN_WIDTH, min(preferred_width() + step, room))
+    with store.update() as ui:
+        ui["width"] = width
+    _fit_sidebar(sb.id, width)
 
 
 def goto(world: World, pane_id: str, focus: bool = True) -> None:
@@ -119,11 +144,25 @@ def goto(world: World, pane_id: str, focus: bool = True) -> None:
 
 
 def keep_sidebar_width(world: World) -> None:
-    """Put the sidebar back to its width if a resize changed it (a terminal that attaches at
-    another size, or starts tiny and grows). Not in full screen, where it's hidden."""
+    """Put the sidebar back to its width if a terminal resize changed it (a terminal that
+    attaches at another size, or starts tiny and grows). If the window kept its size, you
+    dragged the border: that becomes the width. Not in full screen, where it's hidden."""
     sb, st = world.sidebar, world.stage
-    if sb and st and sb.width != paths.SIDEBAR_WIDTH and not is_zoomed(sb.window):
-        _fit_sidebar(sb.id)
+    if not sb or not st or is_zoomed(sb.window):
+        return
+    window = _window_width(sb.id)
+    want = world.ui.get("width") or paths.SIDEBAR_WIDTH
+    dragged = window == world.ui.get("window_width") and sb.width != want
+    if dragged and sb.width >= MIN_WIDTH:
+        want = sb.width
+    if (want, window) != (world.ui.get("width"), world.ui.get("window_width")):
+        with store.update() as ui:
+            ui["window_width"] = window
+            if want != paths.SIDEBAR_WIDTH or ui.get("width"):
+                ui["width"] = want
+        world.ui["width"], world.ui["window_width"] = ui["width"], window
+    if sb.width != want:
+        _fit_sidebar(sb.id, want)
 
 
 def set_stage_title(name: str) -> None:
@@ -324,7 +363,7 @@ def cleanup(world: World, ever_claude: set[str]) -> None:
         if p.id != keep:
             tmux.run("kill-pane", "-t", p.id)
     sb = world.sidebar
-    if sb and keep and sb.width != paths.SIDEBAR_WIDTH and not is_zoomed(sb.window):
+    if sb and keep and sb.width != preferred_width() and not is_zoomed(sb.window):
         _fit_sidebar(sb.id)  # (in full screen the hidden sidebar reports 1 column: leave it)
 
 

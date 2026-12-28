@@ -316,3 +316,32 @@ def test_cloning_starts_a_new_agent_in_the_same_folder_with_a_numbered_name(
     assert core.snapshot().stage.id == clone.pane_id
     core.clone(core.snapshot(), original.pane)
     wait_for(lambda: "api fix 3" in names(core.snapshot()), what="the next clone takes the next number")
+
+
+def sidebar_width():
+    return core.snapshot().sidebar.width
+
+
+def test_dragging_the_sidebar_border_becomes_its_width_and_survives_terminal_resizes(
+    corral, agents, project, tmux
+):
+    agents.start("only", cwd=project("a"))
+    core.refill(core.snapshot())
+    core.keep_sidebar_width(core.snapshot())  # corral notices the window's size
+    tmux("resize-pane", "-t", core.snapshot().sidebar.id, "-x", "44")  # you drag the border
+    core.keep_sidebar_width(core.snapshot())
+    assert sidebar_width() == 44  # kept, not snapped back
+    for columns in ("40", "150"):  # later a small terminal attaches, then a big one
+        tmux("resize-window", "-t", "corral:main", "-x", columns)
+        core.keep_sidebar_width(core.snapshot())
+    assert sidebar_width() == 44  # your width, not the default nor the squeezed one
+
+
+def test_widen_and_narrow_change_the_remembered_width(corral, agents, project):
+    agents.start("only", cwd=project("a"))
+    core.refill(core.snapshot())
+    core.resize_sidebar(core.snapshot(), +4)
+    assert sidebar_width() == paths.SIDEBAR_WIDTH + 4
+    assert core.preferred_width() == paths.SIDEBAR_WIDTH + 4
+    core.resize_sidebar(core.snapshot(), -100)
+    assert sidebar_width() == core.MIN_WIDTH  # never narrower than this

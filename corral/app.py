@@ -387,6 +387,7 @@ HELP = """\
  c          clone: new agent, same folder
  m          mark (x, R act on all marked)
  t          note (#words are tags)
+ < >        narrower / wider sidebar
  d          compact / expanded rows
  ;          command palette: find any action
  F          filter: needs you, working, idle
@@ -903,6 +904,14 @@ class Sidebar(App):
 
     def do_help(self) -> None:
         self.push_screen(Help())
+
+    def do_wider(self) -> None:
+        if self.world:
+            core.resize_sidebar(self.world, +2)
+
+    def do_narrower(self) -> None:
+        if self.world:
+            core.resize_sidebar(self.world, -2)
 
     def do_density(self) -> None:
         self.rows.compact = not self.rows.compact
