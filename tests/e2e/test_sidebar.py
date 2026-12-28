@@ -731,3 +731,20 @@ def test_an_agent_that_finishes_while_the_sidebar_restarts_is_still_announced_on
     wait_for(lambda: "busy" in app.screen(), what="the sidebar back")
     time.sleep(2)
     assert len(notifications()) == 1
+
+
+def test_shift_q_stops_corral_after_asking_and_agents_keep_running(
+    corral_app, agents, project, tmux, wait_for
+):
+    app = corral_app()
+    agent = agents.start("keep me", cwd=project("a"))
+    wait_for(lambda: "keep me" in app.screen(), what="listed")
+    app.press("Q")
+    wait_for(lambda: "Stop corral?" in app.screen(), what="the question")
+    app.press("n")  # changed your mind
+    wait_for(lambda: "Stop corral?" not in app.screen(), what="the question gone")
+    app.press("Q", "y")
+    wait_for(
+        lambda: "corral" not in tmux("list-sessions", "-F", "#{session_name}").split(), what="corral closed"
+    )
+    assert agent.pane in tmux("list-panes", "-s", "-t", "claude", "-F", "#{pane_id}").split()
