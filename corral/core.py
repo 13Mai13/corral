@@ -179,6 +179,14 @@ def move_session(world: World, session_id: str, step: int) -> None:
     world.ui["order"] = ids
 
 
+def set_quiet(minutes: float | None) -> float:
+    """Do not disturb for `minutes` (None: off). Returns when it ends (0: off)."""
+    until = time.time() + minutes * 60 if minutes else 0
+    with store.update() as ui:
+        ui["quiet_until"] = until
+    return until
+
+
 def toggle_pin(world: World, session_id: str) -> bool:
     """Pin a session to the top (or unpin it). Returns whether it's pinned now."""
     with store.update() as ui:

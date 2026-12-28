@@ -123,6 +123,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Shift+R` | restart the agent (asks first): it stops and resumes the same conversation, in the same place |
 | `d` | compact rows (one line per session: number, icon, name, state) or expanded; remembered |
 | `t` | a one-line note on the session, shown under its row; `#words` in it are tags, and `/` finds them (`/#blocked`) |
+| `Shift+D` | do not disturb for an hour (`🔕 quiet until 15:30`), or end it. Nothing is lost: what happened meanwhile comes as one notification when it ends. `corral-ctl dnd 30` / `dnd off` from a script |
 | `<` `>` | narrower / wider sidebar. Dragging the border with the mouse works too; corral keeps the width you choose, also after the terminal resizes |
 | `m` | mark the session (`✓`); with marks, `x` closes and `Shift+R` restarts all of them after one question; `Esc` clears the marks |
 | `c` | clone: a new agent in the same folder, named after this one (`api fix 2`) |
@@ -175,7 +176,7 @@ zoom = "M-m"
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
 `prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `preview`, `group`, `pin`,
-`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
+`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 
 If a key you pick already belonged to another action, it moves to yours. `corral doctor` lists

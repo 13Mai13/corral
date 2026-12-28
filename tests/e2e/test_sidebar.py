@@ -672,3 +672,24 @@ def test_config_toml_turns_off_finished_notifications_but_not_permission_request
     wait_for(notifications, timeout=15, what="the permission notification")
     time.sleep(1)
     assert [n[-2] for n in notifications()] == ["🔴 asking needs you"]  # and nothing for "busy"
+
+
+def test_do_not_disturb_holds_notifications_and_sums_them_up_after(
+    corral_app, agents, project, notifications, wait_for
+):
+    app = corral_app()
+    agents.start("watched", cwd=project("a"))
+    busy = agents.start("busy", cwd=project("b"), work=2)
+    wait_for(lambda: "busy" in app.screen(), what="listed")
+    app.press("Space")  # "watched" on stage
+    app.press("D")
+    wait_for(lambda: "🔕 quiet until" in app.screen(), what="do not disturb shown")
+    agents.type(busy, "a task")
+    wait_for(lambda: "working" in second_line(app, "busy"), what="busy working")
+    wait_for(lambda: "working" not in second_line(app, "busy"), what="busy finished")
+    time.sleep(1.5)  # a tick or two
+    assert notifications() == []  # held back
+    app.press("D")
+    sent = wait_for(notifications, what="the summary")
+    assert sent[0][-2:] == ["🔕 While you were away", "✅ busy finished"]
+    wait_for(lambda: "🔕" not in app.screen(), what="do not disturb off")

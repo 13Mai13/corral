@@ -31,6 +31,8 @@ def _empty() -> dict[str, Any]:
         "sort": "your order",  # sort mode (Shift+S)
         "compact": False,  # one line per session (d)
         "grouped": False,  # sidebar grouped by folder (G)
+        "quiet_until": 0,  # do not disturb until this time (seconds); 0: off
+        "held": [],  # notifications held back meanwhile (titles), summed up after
         "width": None,  # sidebar width you chose (< > or a drag); None: the default
         "window_width": None,  # the window's width when corral last looked
         "collapsed": [],  # folder groups folded away  # GitHub notifications: items, opened, notified, checked_at

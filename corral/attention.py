@@ -26,3 +26,19 @@ def to_notify(
                 (f"🔴 {s.display_name} needs you", s.asking or "it's asking for permission", s.pane_id)
             )
     return out
+
+
+Notification = tuple[str, str, str | None]  # title, text, pane to open on a click
+
+
+def hold_or_send(
+    events: list[Notification], now: float, quiet_until: float, held: list[str]
+) -> tuple[list[Notification], list[str]]:
+    """Do not disturb: until `quiet_until`, hold events (their titles) instead of sending
+    them; once it's over, one summary of what was held. Returns (to send, still held)."""
+    if now < quiet_until:
+        return [], held + [title for title, _, _ in events]
+    if not held:
+        return events, []
+    shown = " · ".join(held[:3]) + (f" · and {len(held) - 3} more" if len(held) > 3 else "")
+    return [("🔕 While you were away", shown, None), *events], []
