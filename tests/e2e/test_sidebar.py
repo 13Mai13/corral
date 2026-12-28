@@ -693,3 +693,20 @@ def test_do_not_disturb_holds_notifications_and_sums_them_up_after(
     sent = wait_for(notifications, what="the summary")
     assert sent[0][-2:] == ["🔕 While you were away", "✅ busy finished"]
     wait_for(lambda: "🔕" not in app.screen(), what="do not disturb off")
+
+
+def test_a_working_agent_that_goes_quiet_is_flagged_and_announced_once(
+    corral_app, agents, project, notifications, config_file, wait_for
+):
+    config_file.write_text("[agents]\nstuck_after = 0.05\n")  # 3 seconds, for the test
+    app = corral_app()
+    agents.start("watched", cwd=project("a"))
+    api = agents.start("api", cwd=project("b"))
+    wait_for(lambda: "api" in app.screen(), what="listed")
+    app.press("Space")  # "watched" on stage
+    agents.type(api, "/hang")
+    wait_for(lambda: "🟠" in row_of(app, "api") and "quiet" in second_line(app, "api"), what="the flag")
+    sent = wait_for(notifications, what="the notification")
+    assert sent[0][-2:] == ["🟠 api may be stuck", "no activity for a while"]
+    time.sleep(1.5)
+    assert len(notifications()) == 1

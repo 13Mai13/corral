@@ -20,7 +20,16 @@ from . import attention, config, core, friendly, github, gitstate, keys, paths, 
 from .cost import CostTracker
 from .gitstate import label
 from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key, tags
-from .sessions import IDLE, PERMISSION, WAITING, WORKING, Session, how_long, read_claude_sessions
+from .sessions import (
+    IDLE,
+    PERMISSION,
+    WAITING,
+    WORKING,
+    Session,
+    how_long,
+    may_be_stuck,
+    read_claude_sessions,
+)
 
 SORT_NAMES = {"needs you": "needs you first", "recent": "recent first", "spend": "spend first"}
 LEGEND = Text.assemble(
@@ -34,6 +43,16 @@ STATE_WORDS = {  # what the row's second line says, and its colour
 }
 ICONS = {WORKING: "🟢", PERMISSION: "🔴", WAITING: "🟡", IDLE: "⚪"}  # 🔴: blocked until you answer
 ROW_HEIGHT = 2
+
+
+def state_of_row(s: Session, now: float) -> tuple[str, str, str]:
+    """(icon, "word 3m", style) for a row. "May be stuck" counts from the last activity."""
+    if s.stuck:
+        return "🟠", f"quiet {how_long(now - s.last_active)}", "dark_orange"
+    word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
+    return ICONS.get(s.state, "⚪"), f"{word} {how_long(now - s.state_since)}", style
+
+
 THRESHOLDS = (80, 95)
 
 
@@ -263,7 +282,8 @@ class Rows(Static):
         l1 = Text(style=row_style)
         l1.append("✓" if s.session_id in self.marked else ("▶" if on_stage else " "), style="bold cyan")
         l1.append(f"{item.number:>2} ", style="grey62")
-        l1.append(ICONS.get(s.state, "⚪") + " ")
+        icon, said, style = state_of_row(s, now)
+        l1.append(icon + " ")
         if s.pinned:
             l1.append("📌")
         name = s.display_name[: max(w - 7, 3)]
@@ -274,8 +294,7 @@ class Rows(Static):
         l1.truncate(w)
         l2 = Text(style=row_style)
         l2.append("      ")
-        word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
-        l2.append(f"{word} {how_long(now - s.state_since)} · ", style=style)
+        l2.append(f"{said} · ", style=style)
         if s.doing:  # while working, what it's doing matters more than spend and folder
             l2.append(s.doing, style="grey70")
         else:
@@ -308,12 +327,12 @@ class Rows(Static):
         s = item.session
         on_stage = s.pane_id == self.stage_id
         row_style = "on grey30" if selected else ("on #1d2b3a" if on_stage else "")
-        word, style = STATE_WORDS.get(s.state, ("idle", "grey58"))
-        tail = f" {word} {how_long(now - s.state_since)}"
+        icon, said, style = state_of_row(s, now)
+        tail = f" {said}"
         line = Text(style=row_style)
         line.append("✓" if s.session_id in self.marked else ("▶" if on_stage else " "), style="bold cyan")
         line.append(f"{item.number:>2} ", style="grey62")
-        line.append(ICONS.get(s.state, "⚪") + " ")
+        line.append(icon + " ")
         room = max(w - line.cell_len - len(tail) - (2 if s.pinned else 0), 3)
         if s.pinned:
             line.append("📌")
@@ -602,6 +621,9 @@ class Sidebar(App):
         st = w.stage
         stage_s = w.by_pane(st.id) if st else None
         core.set_stage_title(stage_s.display_name if stage_s else "")
+        after, now = self.settings.agents.stuck_after * 60, time.time()
+        for s in w.sessions:
+            s.stuck = may_be_stuck(s.state, s.last_active, now, after)
         self.world = w
         self._announce(w, st.id if st else None)
         total, per_session, ready = self.tracker.snapshot()
@@ -613,7 +635,7 @@ class Sidebar(App):
     def _announce(self, w: core.World, stage: str | None) -> None:
         """A desktop notification for each session that just finished in the background."""
         events = attention.to_notify(self.last_states, w.sessions, stage, self.settings.notifications)
-        self.last_states = {s.session_id: s.state for s in w.sessions}
+        self.last_states = {s.session_id: attention.state_key(s) for s in w.sessions}
         if events or w.ui.get("held"):  # (held ones go out as a summary once it's over)
             self._send(events)
 

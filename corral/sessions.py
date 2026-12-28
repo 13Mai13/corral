@@ -31,6 +31,7 @@ class Session:
     last_active: float = 0.0  # seconds; latest of the session file and the transcript
     state_since: float = 0.0  # seconds; when the session entered its current state
     doing: str | None = None  # the tool step it's running, e.g. "Bash pytest -x"
+    stuck: bool = False  # working, but nothing has moved for a while (see may_be_stuck)
     asking: str = ""  # what a permission prompt asks, from the hook's message
     pinned: bool = False  # pinned to the top (s)
     note: str = ""  # a one-line note (t); #words are tags
@@ -284,6 +285,12 @@ def activity(event: dict | None) -> str | None:
     if detail.startswith(("/", "~")):
         detail = os.path.basename(detail.rstrip("/"))
     return f"{event['tool']} {detail}".strip()
+
+
+def may_be_stuck(state: str, last_active: float, now: float, after: float) -> bool:
+    """Working, yet nothing in its transcript for `after` seconds (0: never say so). A long
+    test run looks the same, hence "may be"."""
+    return state == WORKING and after > 0 and now - last_active >= after
 
 
 def how_long(seconds: float) -> str:

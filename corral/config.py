@@ -6,8 +6,12 @@ skipped, listed in `problems`, and shown by `corral doctor`.
     permission = true        # an agent in the background asks for permission
     github = true            # new GitHub activity
     spend = true             # the daily spend reached 80% / 95% of the cap
+    stuck = true             # an agent may be stuck (see [agents])
     sound = "Submarine"      # a macOS sound name; "" for silent
     mute = ["~/scratch"]     # agents in these folders (and below) never notify
+
+    [agents]
+    stuck_after = 10         # minutes working with no activity before "may be stuck"; 0: off
 """
 
 import os
@@ -24,6 +28,7 @@ class Notifications:
     permission: bool = True
     github: bool = True
     spend: bool = True
+    stuck: bool = True
     sound: str = "Submarine"
     mute: list[str] = field(default_factory=list)
 
@@ -32,8 +37,14 @@ class Notifications:
 
 
 @dataclass
+class Agents:
+    stuck_after: float = 10  # minutes working with no activity before "may be stuck"; 0: off
+
+
+@dataclass
 class Config:
     notifications: Notifications = field(default_factory=Notifications)
+    agents: Agents = field(default_factory=Agents)
     problems: list[str] = field(default_factory=list)
 
 
@@ -63,6 +74,21 @@ def _notifications(table: object, problems: list[str]) -> Notifications:
     return n
 
 
+def _agents(table: object, problems: list[str]) -> Agents:
+    a = Agents()
+    if not isinstance(table, dict):
+        problems.append("[agents] should be a table")
+        return a
+    for name, value in table.items():
+        if name != "stuck_after":
+            problems.append(f"agents: no setting called {name}")
+        elif isinstance(value, int | float) and not isinstance(value, bool) and value >= 0:
+            a.stuck_after = float(value)
+        else:
+            problems.append("agents.stuck_after should be minutes (0 turns it off)")
+    return a
+
+
 def load(path: Path | None = None) -> Config:
     c = Config()
     try:
@@ -75,6 +101,8 @@ def load(path: Path | None = None) -> Config:
     for table, value in data.items():
         if table == "notifications":
             c.notifications = _notifications(value, c.problems)
+        elif table == "agents":
+            c.agents = _agents(value, c.problems)
         else:
             c.problems.append(f"unknown table [{table}]")
     return c

@@ -24,6 +24,7 @@ the stage, so the sidebar never moves.
 - **Status at a glance**
   - 🟢 working: pecking away
   - 🔴 asking for permission: it's blocked until you answer (clucking loudly)
+  - 🟠 quiet: still working, but nothing has moved for 10 minutes (`quiet 12m`). It may be stuck, or running something long; you get one notification
   - 🟡 done: it finished since you last looked
   - ⚪ idle: roosting
 
@@ -243,7 +244,7 @@ Set these as environment variables before running `corral`:
 | `CORRAL_GH_MARK_READ` | unset | set to `1` to also mark an item read on GitHub when you open it from corral |
 | `CORRAL_PROJECT_DIRS` | unset | folders whose subfolders the new-session picker lists, `:`-separated (e.g. `~/code:~/work`) |
 
-### Notifications (`config.toml`)
+### Notifications and agents (`config.toml`)
 
 Choose which notifications you get in `~/.config/corral/config.toml` (or
 `$XDG_CONFIG_HOME/corral/config.toml`), then restart corral. Everything is on by default:
@@ -254,8 +255,12 @@ finished = true          # an agent in the background finished
 permission = true        # an agent in the background asks for permission
 github = true            # new GitHub activity
 spend = true             # today's spend reached 80% / 95% of the cap
+stuck = true             # an agent may be stuck (see [agents])
 sound = "Submarine"      # any macOS sound (Glass, Ping, Pop…); "" for silent
 mute = ["~/scratch"]     # agents in these folders (and below) never notify
+
+[agents]
+stuck_after = 10         # minutes working with no activity before "may be stuck"; 0: off
 ```
 
 `corral doctor` lists anything in the file it couldn't use.
