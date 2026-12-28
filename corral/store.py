@@ -24,7 +24,7 @@ def _empty() -> dict[str, Any]:
         "open": [],
         "last_open": [],
         "order": [],
-        "gh": {},
+        "gh": {},  # GitHub notifications: items, opened, notified, checked_at
         "notes": {},  # session id -> a one-line note; #words in it are tags
         "pins": [],  # pinned session ids, in the order they were pinned
         "show": "all",  # status filter (Shift+F)
@@ -33,9 +33,10 @@ def _empty() -> dict[str, Any]:
         "grouped": False,  # sidebar grouped by folder (G)
         "quiet_until": 0,  # do not disturb until this time (seconds); 0: off
         "held": [],  # notifications held back meanwhile (titles), summed up after
+        "looked": {},  # the sidebar's last look: at, states (see App._announce)
         "width": None,  # sidebar width you chose (< > or a drag); None: the default
         "window_width": None,  # the window's width when corral last looked
-        "collapsed": [],  # folder groups folded away  # GitHub notifications: items, opened, notified, checked_at
+        "collapsed": [],  # folder groups folded away
     }
 
 

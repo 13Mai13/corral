@@ -76,6 +76,7 @@ def snapshot() -> World:
             s.doing = activity(event)
         elif s.state == PERMISSION:
             s.asking = (event or {}).get("message") or ""
+            s.asked_at = float((event or {}).get("ts") or 0)
         s.pending_name = ui["renames"].get(s.pane.id)
         (inside if s.pane.session == CC else outside).append(s)
     inside = ordered(inside, ui.get("order", []), ui.get("pins", []))
