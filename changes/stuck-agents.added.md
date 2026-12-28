@@ -1,0 +1,1 @@
+**Agents that may be stuck:** a working agent with no activity for 10 minutes turns 🟠 (`quiet 12m`) and sends one notification. Set the minutes, or `0` to turn it off, with `stuck_after` under `[agents]` in `config.toml`; `stuck = false` under `[notifications]` keeps the flag but not the notification.

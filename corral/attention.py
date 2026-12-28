@@ -4,6 +4,13 @@ with the states now, so each event is announced once, at the moment it happens."
 from .config import Notifications
 from .sessions import PERMISSION, WAITING, WORKING
 
+STUCK = "stuck"  # a state of its own here, so "may be stuck" is announced once
+
+
+def state_key(s) -> str:
+    """What to remember about a session between looks."""
+    return STUCK if getattr(s, "stuck", False) else s.state
+
 
 def to_notify(
     before: dict[str, str], sessions, stage: str | None, policy: Notifications | None = None
@@ -19,12 +26,14 @@ def to_notify(
         was = before.get(s.session_id)
         if was is None or s.pane_id == stage or policy.muted(s.cwd):
             continue
-        if was == WORKING and s.state == WAITING and policy.finished:
+        if was in (WORKING, STUCK) and s.state == WAITING and policy.finished:
             out.append((f"✅ {s.display_name} finished", "ready for you", s.pane_id))
         elif s.state == PERMISSION and was != PERMISSION and policy.permission:
             out.append(
                 (f"🔴 {s.display_name} needs you", s.asking or "it's asking for permission", s.pane_id)
             )
+        elif state_key(s) == STUCK and was != STUCK and policy.stuck:
+            out.append((f"🟠 {s.display_name} may be stuck", "no activity for a while", s.pane_id))
     return out
 
 

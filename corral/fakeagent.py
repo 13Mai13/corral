@@ -7,7 +7,8 @@ It leaves the same traces corral reads from a real Claude session:
 - a transcript in $CLAUDE_CONFIG_DIR/projects/<folder>/<session>.jsonl (folder, title, token usage)
 
 Drive it by typing into its pane, like a person: a line of text is a task,
-`/ask <tool>` asks for permission (answer `y`), `/rename <name>` renames the session.
+`/ask <tool>` asks for permission (answer `y`), `/rename <name>` renames the session,
+`/hang` stays busy without a sound (a stuck agent).
 
 Run: python -m corral.fakeagent [-n NAME] [--resume SESSION_ID]
 """
@@ -181,6 +182,9 @@ class FakeAgent:
                 message=f"Claude needs your permission to use {tool}",
             )
             self.draw(f"wants to run {tool} · type y to allow")
+            return
+        if line == "/hang":  # busy, and silent from now on: what a stuck agent looks like
+            self.draw("working on: /hang")
             return
         self.draw(f"working on: {line}")
         self.event("PreToolUse", tool="Bash", detail=line)  # the step it runs, as the hook reports it

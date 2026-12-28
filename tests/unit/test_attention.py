@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from corral.attention import to_notify
+from corral.attention import state_key, to_notify
 
 
 def s(name, state, pane="%1", sid=None):
@@ -89,3 +89,17 @@ def test_without_do_not_disturb_notifications_go_straight_out():
 
     events = [("✅ api finished", "ready for you", "%1")]
     assert hold_or_send(events, now=1.0, quiet_until=0.0, held=[]) == (events, [])
+
+
+def test_an_agent_that_may_be_stuck_is_announced_once_and_finishing_after_still_counts():
+    from corral.config import Notifications
+
+    quiet = s("api", "working")
+    quiet.stuck = True
+    assert to_notify({"api": "working"}, [quiet], None) == [
+        ("🟠 api may be stuck", "no activity for a while", "%1")
+    ]
+    assert to_notify({"api": "stuck"}, [quiet], None) == []  # once
+    assert to_notify({"api": "working"}, [quiet], None, Notifications(stuck=False)) == []
+    assert to_notify({"api": "stuck"}, [s("api", "waiting")], None)[0][0] == "✅ api finished"
+    assert state_key(quiet) == "stuck" and state_key(s("api", "idle")) == "idle"

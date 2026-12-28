@@ -107,3 +107,12 @@ def test_what_an_agent_is_doing_reads_short():
     assert activity(pre("Grep", None)) == "Grep"
     assert activity({"event": "Stop"}) is None  # not running a tool
     assert activity(None) is None
+
+
+def test_a_working_agent_with_no_activity_for_a_while_may_be_stuck():
+    from corral.sessions import IDLE, WORKING, may_be_stuck
+
+    assert may_be_stuck(WORKING, last_active=0.0, now=601.0, after=600.0)
+    assert not may_be_stuck(WORKING, last_active=0.0, now=599.0, after=600.0)
+    assert not may_be_stuck(IDLE, last_active=0.0, now=9999.0, after=600.0)  # idle is meant to be quiet
+    assert not may_be_stuck(WORKING, last_active=0.0, now=9999.0, after=0.0)  # 0 turns it off

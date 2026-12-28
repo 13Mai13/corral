@@ -51,3 +51,13 @@ def test_a_broken_file_falls_back_to_the_defaults(tmp_path):
     c = load(tmp_path, "[notifications\n")
     assert c.notifications.finished is True
     assert c.problems[0].startswith("config.toml doesn't parse")
+
+
+def test_when_an_agent_counts_as_maybe_stuck(tmp_path):
+    assert config.load(tmp_path / "none.toml").agents.stuck_after == 10
+    assert load(tmp_path, "[agents]\nstuck_after = 0\n").agents.stuck_after == 0  # off
+    assert load(tmp_path, "[agents]\nstuck_after = 2.5\n").agents.stuck_after == 2.5
+    c = load(tmp_path, '[agents]\nstuck_after = "soon"\n')
+    assert c.agents.stuck_after == 10 and c.problems == [
+        "agents.stuck_after should be minutes (0 turns it off)"
+    ]
