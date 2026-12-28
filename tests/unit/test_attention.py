@@ -12,7 +12,7 @@ def s(name, state, pane="%1", sid=None):
 def test_a_background_agent_that_finishes_is_announced():
     before = {"api": "working"}
     assert to_notify(before, [s("api", "waiting", pane="%2")], stage="%9") == [
-        ("✅ api finished", "ready for you")
+        ("✅ api finished", "ready for you", "%2")
     ]
 
 
@@ -36,13 +36,13 @@ def test_a_permission_request_is_announced_with_what_it_asks():
     asking = s("api", "permission", pane="%2")
     asking.asking = "Claude needs your permission to use Bash"  # the hook's message
     assert to_notify({"api": "working"}, [asking], stage="%9") == [
-        ("🔴 api needs you", "Claude needs your permission to use Bash")
+        ("🔴 api needs you", "Claude needs your permission to use Bash", "%2")
     ]
 
 
 def test_a_permission_request_without_details_still_says_so():
     assert to_notify({"api": "working"}, [s("api", "permission")], stage=None) == [
-        ("🔴 api needs you", "it's asking for permission")
+        ("🔴 api needs you", "it's asking for permission", "%1")
     ]
 
 

@@ -120,3 +120,16 @@ def test_keys_file_problems_are_warnings(tmp_path, monkeypatch):
     (tmp_path / "keys.toml").write_text('[sidebar]\npin = "x"\n')
     check = doctor.check_keys(FakeProbe(tmp_path))
     assert check.status == doctor.WARN and "x was kill, now pin" in check.detail
+
+
+def test_terminal_notifier_is_suggested_on_macos_for_clickable_notifications(tmp_path):
+    plain = doctor.check_notifier(FakeProbe(tmp_path, programs=("osascript", "brew")))
+    assert plain.status == doctor.INFO and plain.fix == "brew install terminal-notifier"
+    assert "click" in plain.detail
+    assert (
+        doctor.check_notifier(FakeProbe(tmp_path, programs=("osascript", "terminal-notifier"))).status
+        == doctor.OK
+    )
+    assert (
+        doctor.check_notifier(FakeProbe(tmp_path, programs=())).status == doctor.INFO
+    )  # not macOS: nothing to add
