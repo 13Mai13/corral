@@ -436,3 +436,17 @@ def test_a_session_file_whose_pid_now_belongs_to_another_process_is_ignored(corr
     finally:
         newcomer.kill()
         (paths.SESSIONS_DIR / f"{newcomer.pid}.json").unlink(missing_ok=True)
+
+
+def test_a_pane_you_split_off_the_stage_by_hand_gets_its_own_window(corral, agents, project, tmux):
+    one = agents.start("one", cwd=project("a"))
+    two = agents.start("two", cwd=project("b"))
+    core.goto(core.snapshot(), one.pane)
+    extra = tmux("split-window", "-d", "-t", one.pane, "-P", "-F", "#{pane_id}", "sleep 3600")
+    core.reconcile(core.snapshot())
+    w = core.snapshot()
+    main = [p.id for p in w.panes if p.window == w.sidebar.window]
+    assert main == [w.sidebar.id, one.pane]  # sidebar and stage only
+    assert extra in [p.id for p in w.panes]  # kept, not killed
+    core.goto(core.snapshot(), two.pane)  # and switching still works
+    assert core.snapshot().stage.id == two.pane

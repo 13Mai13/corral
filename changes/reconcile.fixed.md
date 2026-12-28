@@ -1,0 +1,1 @@
+**corral repairs hand-made tmux changes:** run `corral` again after closing the sidebar pane (or the whole main window) by hand and the sidebar comes back. A pane split into the main window by hand moves to its own window instead of squeezing the stage. Nothing is closed.

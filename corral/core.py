@@ -449,6 +449,20 @@ def cleanup(world: World, ever_claude: set[str]) -> None:
         _fit_sidebar(sb.id)  # (in full screen the hidden sidebar reports 1 column: leave it)
 
 
+def reconcile(world: World) -> None:
+    """Undo hand-made changes that would confuse corral: the main window holds the sidebar
+    and the stage only, so any other pane there (split off by hand) gets its own window.
+    Nothing is closed."""
+    sb, st = world.sidebar, world.stage
+    if not sb or is_zoomed(sb.window):
+        return
+    extra = [p.id for p in world.panes if p.window == sb.window and p.id not in (sb.id, st and st.id)]
+    for pane in extra:
+        tmux.run("break-pane", "-d", "-s", pane)
+    if extra:
+        _fit_sidebar(sb.id)
+
+
 def kill(pane_id: str) -> None:
     tmux.run("kill-pane", "-t", pane_id)
 

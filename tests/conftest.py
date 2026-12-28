@@ -151,11 +151,12 @@ def wait_for(predicate, timeout: float = 8.0, what: str = "condition"):
 
 
 def _wipe(folder: Path) -> None:
+    """Empty a folder. An agent that's still exiting may remove its own files meanwhile."""
     for child in folder.iterdir():
         if child.is_dir():
-            shutil.rmtree(child)
+            shutil.rmtree(child, ignore_errors=True)
         else:
-            child.unlink()
+            child.unlink(missing_ok=True)
 
 
 @pytest.fixture(autouse=True)
