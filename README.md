@@ -35,7 +35,7 @@ the stage, so the sidebar never moves.
 - **New sessions.** `n` opens a picker of your recent Claude folders (plus the subfolders of `CORRAL_PROJECT_DIRS`). To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.
 - **Recover closed sessions.** Nobody gets left outside the fence: press `u` (or `Alt+u` from anywhere) for a list of sessions that aren't running, newest first, with name, folder and when you last used them. Pick one and it's resumed where it left off (`claude --resume`, in its own folder). Type to filter.
 - **Survives reboots.** corral remembers which sessions were open. If it starts empty (after a reboot, or after tmux was killed), it asks whether to reopen them. Say no and they stay at the top of the `u` list. A session that's already running somewhere is never started twice.
-- **Picks up forgotten sessions.** On start, Claude panes left running in *detached* tmux sessions are moved in. Panes where Claude has exited are left alone.
+- **Picks up forgotten sessions, if you want.** The first time corral finds Claude sessions running in *detached* tmux sessions, it lists them and asks before moving them in. Say yes and it moves them in now and from then on; say no and it leaves them (`corral-ctl adopt` moves them in whenever you like). Panes where Claude has exited are left alone.
 - **GitHub, without the browser tab.** 🔔 Every 15 minutes corral asks GitHub (through your `gh` login) for review requests, comments on your PRs and issues, and mentions. The count shows under the spend bar, and you get a desktop notification once per new bit of activity. `g` opens the list: `Enter` opens one in the browser, and `Ctrl-S` starts a Claude session on it in your local clone of the repo. That session reads the PR or issue with `gh` and reports back, but never posts, pushes or approves without asking you.
 - **Cleans up after itself.** 🧹 When Claude exits, its pane closes and the stage shows the next waiting session (or the most recently active one).
 
@@ -249,7 +249,7 @@ Set these as environment variables before running `corral`:
 | `CORRAL_WIDTH` | `34` | sidebar width in columns |
 | `CORRAL_SESSION` | `corral` | tmux session name |
 | `CORRAL_STATE` | `~/.local/state/corral` | where events and sidebar state live |
-| `CORRAL_NO_ADOPT` | unset | set to skip pulling in detached tmux sessions |
+| `CORRAL_NO_ADOPT` | unset | set to never move in agents from detached tmux sessions, and never ask |
 | `CORRAL_GH_POLL` | `900` | seconds between GitHub checks (`0` turns them off; also off without `gh`) |
 | `CORRAL_GH_REPOS` | unset | only these repos, comma-separated, wildcards allowed (e.g. `me/corral,my-org/*`) |
 | `CORRAL_GH_MARK_READ` | unset | set to `1` to also mark an item read on GitHub when you open it from corral |

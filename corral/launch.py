@@ -191,6 +191,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         _restore_sidebar(session, settings)
     configure(session, ctl)
+    if sys.stdin.isatty():  # only with someone to answer: asks once, the first time it matters
+        from . import core
+
+        core.offer_adoption(input)
 
     if "--no-attach" in argv:
         return 0
