@@ -134,6 +134,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `r` | rename |
 | `x` | close (asks; only `y` confirms, so a stray `Enter` can't) |
 | `/` | find by name or folder as you type. `Enter` keeps it, `Esc` undoes it |
+| `;` | command palette: type a few letters of any action (`pin`, `restart`…) and press Enter; each entry shows its key |
 | `?` | help |
 
 Anywhere in corral, one modifier (`Alt`) plus a thumb or home-row key:
@@ -171,7 +172,7 @@ zoom = "M-m"
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
 `prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `preview`, `group`, `pin`,
-`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `search`, `help`, `cancel`.
+`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 
 If a key you pick already belonged to another action, it moves to yours. `corral doctor` lists

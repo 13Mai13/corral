@@ -115,14 +115,21 @@ def tmux(*args: str) -> str:
     return subprocess.run(["tmux", *args], capture_output=True, text=True).stdout.strip()
 
 
+# Starting a process (a fake agent, a sidebar) is not what these tests measure, and on a busy
+# machine Python can take several seconds to start. Waits for a process to come up get this
+# much longer limit; it costs passing tests nothing, since a wait returns as soon as it's met.
+STARTUP_TIMEOUT = 30.0
+
+
 def wait_for(predicate, timeout: float = 8.0, what: str = "condition"):
-    end = time.time() + timeout
+    start = time.time()
+    end = start + timeout
     while time.time() < end:
         value = predicate()
         if value:
             return value
         time.sleep(0.1)
-    raise AssertionError(f"timed out waiting for {what}")
+    raise AssertionError(f"timed out after {time.time() - start:.0f}s waiting for {what}")
 
 
 def _wipe(folder: Path) -> None:
@@ -214,12 +221,14 @@ class Agents:
         if shell_after:
             files = wait_for(lambda: list(paths.SESSIONS_DIR.glob("*.json")) and [
                 f for f in paths.SESSIONS_DIR.glob("*.json") if f.stem not in self.known
-            ], what=f"agent {name!r} to register")  # fmt: skip
+            ], timeout=STARTUP_TIMEOUT, what=f"agent {name!r} to register")  # fmt: skip
             pid = int(files[0].stem)
         else:
             pid = shell_pid
             wait_for(
-                lambda: (paths.SESSIONS_DIR / f"{pid}.json").exists(), what=f"agent {name!r} to register"
+                lambda: (paths.SESSIONS_DIR / f"{pid}.json").exists(),
+                timeout=STARTUP_TIMEOUT,
+                what=f"agent {name!r} to register",
             )
         self.known.add(str(pid))
         return Agent(pane, pid)
@@ -342,9 +351,11 @@ class CorralApp:
         """`ready`: text that shows the sidebar is up (a dialog can cover the header)."""
         result = command("corral", "--no-attach", env=env)
         assert result.returncode == 0, result.stderr
-        self.sidebar = wait_for(lambda: core.snapshot().sidebar, what="the sidebar pane").id
+        self.sidebar = wait_for(
+            lambda: core.snapshot().sidebar, timeout=STARTUP_TIMEOUT, what="the sidebar pane"
+        ).id
         try:
-            wait_for(lambda: ready in self.screen(), what="the sidebar to draw")
+            wait_for(lambda: ready in self.screen(), timeout=STARTUP_TIMEOUT, what="the sidebar to draw")
         except AssertionError:
             raise AssertionError("the sidebar didn't draw; its pane shows:\n" + self.screen()) from None
 

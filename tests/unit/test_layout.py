@@ -97,3 +97,13 @@ def test_tags_are_the_hash_words_in_a_note():
     assert tags("waiting on design review #blocked #Q4") == ["blocked", "q4"]
     assert tags("issue #12 needs a #review-pass") == ["review-pass"]  # '#12' is an issue number
     assert tags("") == [] and tags("no tags here") == []
+
+
+def test_every_key_action_has_a_palette_entry_with_its_key():
+    from corral import keys
+
+    entries = keys.palette_entries()
+    actions = {a for a in keys.KEYMAP.values() if a not in keys.NOT_IN_PALETTE}
+    assert {e.action for e in entries} == actions  # nothing missing, nothing extra
+    pin = next(e for e in entries if e.action == "pin")
+    assert pin.title == "Pin to the top / unpin" and pin.key == "s"

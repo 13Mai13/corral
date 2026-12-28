@@ -47,6 +47,7 @@ KEYMAP: dict[str, str] = {
     "c": "clone",
     "m": "mark",
     "t": "note",
+    ";": "palette",
     "/": "search",
     "?": "help",
     "escape": "cancel",
@@ -135,3 +136,67 @@ def matches(pattern: str, *fields: str) -> bool:
     if pattern != pattern.lower():
         return any(pattern in f for f in fields)
     return any(pattern in f.lower() for f in fields)
+
+
+# ---- the command palette (; or Ctrl+P) ----------------------------------------------------
+
+# What each action is called in the palette. Every action in KEYMAP needs a title here,
+# except the ones that aren't commands (moving the cursor, Esc).
+TITLES = {
+    "open": "Open on the stage",
+    "open_full": "Open full screen",
+    "next_waiting": "Next session that needs you",
+    "prev_waiting": "Previous session that needs you",
+    "back": "Back to the previous session",
+    "new": "New session",
+    "rename": "Rename",
+    "kill": "Close (u brings it back)",
+    "recover": "All sessions: open or resume one",
+    "search": "Find a session",
+    "help": "All keys",
+    "github": "GitHub: reviews, comments, mentions",
+    "preview": "Preview without switching",
+    "group": "Group by folder on/off",
+    "pin": "Pin to the top / unpin",
+    "filter": "Filter: needs you, working, idle",
+    "sort": "Sort: needs you, recent, spend",
+    "restart": "Restart (same conversation)",
+    "clone": "Clone: new agent, same folder",
+    "mark": "Mark (close / restart all marked)",
+    "note": "Note and #tags",
+    "move_down": "Move session down",
+    "move_up": "Move session up",
+}
+NOT_IN_PALETTE = {"down", "up", "cancel", "palette"}
+
+
+@dataclass(frozen=True)
+class Entry:
+    action: str
+    title: str
+    key: str  # how to press it, e.g. "s", "Space", "Shift+Tab"
+
+
+def key_label(key: str) -> str:
+    named = {"space": "Space", "enter": "Enter", "tab": "Tab", "escape": "Esc"}
+    if key in named:
+        return named[key]
+    if key.startswith("shift+"):
+        return "Shift+" + key_label(key[len("shift+") :]).capitalize()
+    if len(key) == 1 and key.isupper():
+        return f"Shift+{key.lower()}"
+    return key
+
+
+def palette_entries(keymap: dict[str, str] | None = None) -> list[Entry]:
+    """One entry per action, with its simplest key (a single letter beats arrows)."""
+    keys_for: dict[str, list[str]] = {}
+    for key, action in (KEYMAP if keymap is None else keymap).items():
+        keys_for.setdefault(action, []).append(key)
+    entries = []
+    for action, ks in keys_for.items():
+        if action in NOT_IN_PALETTE:
+            continue
+        best = min(ks, key=lambda k: (len(k) > 1 and k not in ("space", "tab"), len(k)))
+        entries.append(Entry(action, TITLES[action], key_label(best)))
+    return sorted(entries, key=lambda e: e.title)

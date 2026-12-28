@@ -479,7 +479,8 @@ def add_note(app, text, wait_for):
 def tmux_type(app, text):
     from conftest import tmux as run_tmux
 
-    run_tmux("send-keys", "-t", app.sidebar, "-l", text)
+    # tmux reads a lone ";" argument as a command separator, even with -l; "\\;" is a literal ;
+    run_tmux("send-keys", "-t", app.sidebar, "-l", "\\;" if text == ";" else text)
 
 
 def test_t_adds_a_note_shown_under_the_row_and_kept_after_a_restart(
@@ -544,3 +545,15 @@ def test_keys_from_keys_toml_replace_the_defaults(corral_app, agents, project, k
     assert "📌" not in app.screen()
     app.press("p")
     wait_for(lambda: "📌" in app.screen(), what="pinned with p")
+
+
+def test_semicolon_opens_a_command_palette_that_runs_actions(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    wait_for(lambda: "alpha" in app.screen(), what="listed")
+    tmux_type(app, ";")  # sent literally: to tmux a bare ; separates commands
+    wait_for(lambda: "type a command" in app.screen(), what="the palette")
+    tmux_type(app, "pin")
+    wait_for(lambda: "Pin to the top" in app.screen(), what="typing to narrow it to the pin command")
+    app.press("Enter")
+    wait_for(lambda: "📌" in row_of(app, "alpha"), what="the pin action to run")

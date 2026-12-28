@@ -50,3 +50,9 @@ def test_a_broken_file_falls_back_to_the_defaults(tmp_path):
     custom = keys.load(write(tmp_path, "[sidebar\n"))
     assert custom.sidebar == keys.KEYMAP
     assert len(custom.problems) == 1 and custom.problems[0].startswith("keys.toml doesn't parse")
+
+
+def test_the_palette_shows_your_keys(tmp_path):
+    custom = keys.load(write(tmp_path, '[sidebar]\npin = "p"\n'))
+    pin = next(e for e in keys.palette_entries(custom.sidebar) if e.action == "pin")
+    assert pin.key == "p"
