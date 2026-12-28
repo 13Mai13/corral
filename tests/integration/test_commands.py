@@ -178,3 +178,12 @@ def test_dnd_silences_for_some_minutes_and_off_ends_it(command):
     assert abs(store.load()["quiet_until"] - (time.time() + 1800)) < 30
     assert command("corral-ctl", "dnd", "off").returncode == 0
     assert store.load()["quiet_until"] == 0
+
+
+def test_status_short_is_a_line_for_any_tmux_status_bar(command, agents, project, wait_for):
+    command("corral", "--no-attach")
+    agents.start("calm", cwd=project("a"))
+    asking = agents.start("asking", cwd=project("b"))
+    assert command("corral-ctl", "status", "--short").stdout == "\n"  # nothing to say yet
+    agents.type(asking, "/ask Bash")
+    wait_for(lambda: command("corral-ctl", "status", "--short").stdout == "🔴1\n", what="one asking")

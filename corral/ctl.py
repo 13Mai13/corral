@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from . import core, folders, friendly, github, recover, store
+from . import attention, config, core, folders, friendly, github, recover, store
 from .sessions import ago, read_claude_sessions
 
 OTHER = "📁 other folder… (type a path, Tab completes)"
@@ -311,6 +311,14 @@ def _status() -> int:
     return 0
 
 
+def _short_status() -> int:
+    """`🔴1 🟡2 🟢3`, for `#(corral-ctl status --short)` in a tmux status line."""
+    w = core.snapshot()
+    core.mark_stuck(w, config.load().agents.stuck_after)
+    print(attention.short_status(w.sessions))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="corral-ctl")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -339,9 +347,10 @@ def main(argv: list[str] | None = None) -> int:
         "recover-popup",
         "github-popup",
         "placeholder",
-        "status",
     ):
         sub.add_parser(name)
+    stp = sub.add_parser("status")
+    stp.add_argument("--short", action="store_true", help="one line of counts, for a tmux status bar")
     args = ap.parse_args(argv)
 
     if args.cmd == "placeholder":
@@ -355,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "preview":
         return _preview(args.pane)
     if args.cmd == "status":
-        return _status()
+        return _short_status() if args.short else _status()
     if args.cmd == "dnd":
         if args.minutes == "off":
             core.set_quiet(None)

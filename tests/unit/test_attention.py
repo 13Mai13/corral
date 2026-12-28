@@ -103,3 +103,15 @@ def test_an_agent_that_may_be_stuck_is_announced_once_and_finishing_after_still_
     assert to_notify({"api": "working"}, [quiet], None, Notifications(stuck=False)) == []
     assert to_notify({"api": "stuck"}, [s("api", "waiting")], None)[0][0] == "✅ api finished"
     assert state_key(quiet) == "stuck" and state_key(s("api", "idle")) == "idle"
+
+
+def test_the_short_status_counts_who_needs_you_and_who_works():
+    from corral.attention import short_status
+
+    sessions = [s("a", "permission"), s("b", "waiting"), s("c", "waiting"), s("d", "working"), s("e", "idle")]
+    sessions[3].stuck = False
+    assert short_status(sessions) == "🔴1 🟡2 🟢1"
+    quiet = s("f", "working")
+    quiet.stuck = True
+    assert short_status([quiet]) == "🟠1"
+    assert short_status([s("e", "idle")]) == ""  # nothing to say: the status line stays clean

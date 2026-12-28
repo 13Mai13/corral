@@ -27,7 +27,6 @@ from .sessions import (
     WORKING,
     Session,
     how_long,
-    may_be_stuck,
     read_claude_sessions,
 )
 
@@ -621,9 +620,7 @@ class Sidebar(App):
         st = w.stage
         stage_s = w.by_pane(st.id) if st else None
         core.set_stage_title(stage_s.display_name if stage_s else "")
-        after, now = self.settings.agents.stuck_after * 60, time.time()
-        for s in w.sessions:
-            s.stuck = may_be_stuck(s.state, s.last_active, now, after)
+        core.mark_stuck(w, self.settings.agents.stuck_after)
         self.world = w
         self._announce(w, st.id if st else None)
         total, per_session, ready = self.tracker.snapshot()

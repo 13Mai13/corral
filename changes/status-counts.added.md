@@ -1,0 +1,1 @@
+**Counts for your tmux status bar:** `corral-ctl status --short` prints `🔴1 🟡2 🟢3` (asking, done, working; 🟠 may be stuck), or nothing when no one needs you. Put `#(corral-ctl status --short)` in any tmux status line; the README shows how.
