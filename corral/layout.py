@@ -61,11 +61,19 @@ SORTS = ["your order", "needs you", "recent", "spend"]
 URGENCY = {"permission": 0, "waiting": 1, "working": 2, "idle": 3}
 
 
+def queue_key(s) -> tuple:
+    """The attention queue: everyone who needs you, longest waiting first (asking or done
+    alike), then working, then idle."""
+    if s.needs_you:
+        return (0, float(getattr(s, "state_since", 0) or 0))
+    return (URGENCY.get(getattr(s, "state", ""), 4), 0.0)
+
+
 def sort_key(mode: str, costs: dict[str, float]) -> Callable | None:
     """A key for `layout`'s sort, or None for your own order. Pinned sessions always stay on
     top; ties keep your order (the sort is stable)."""
     if mode == "needs you":
-        return lambda s: (not s.pinned, URGENCY.get(getattr(s, "state", ""), 4))
+        return lambda s: (not s.pinned, *queue_key(s))
     if mode == "recent":
         return lambda s: (not s.pinned, -float(getattr(s, "last_active", 0) or 0))
     if mode == "spend":
