@@ -31,6 +31,7 @@ def _empty() -> dict[str, Any]:
         "sort": "your order",  # sort mode (Shift+S)
         "compact": False,  # one line per session (d)
         "grouped": False,  # sidebar grouped by folder (G)
+        "adopt": None,  # move in agents from detached tmux sessions: None until you answer
         "quiet_until": 0,  # do not disturb until this time (seconds); 0: off
         "held": [],  # notifications held back meanwhile (titles), summed up after
         "looked": {},  # the sidebar's last look: at, states (see App._announce)
@@ -79,6 +80,8 @@ def _read() -> dict[str, Any]:
     base = _empty()
     if isinstance(data, dict):
         base.update(data)
+        if "adopt" not in data:  # from before corral asked: it always moved them in, so keep that
+            base["adopt"] = True
     else:
         _keep_broken(raw)
     return base
