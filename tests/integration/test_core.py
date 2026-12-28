@@ -345,3 +345,26 @@ def test_widen_and_narrow_change_the_remembered_width(corral, agents, project):
     assert core.preferred_width() == paths.SIDEBAR_WIDTH + 4
     core.resize_sidebar(core.snapshot(), -100)
     assert sidebar_width() == core.MIN_WIDTH  # never narrower than this
+
+
+def test_next_waiting_goes_through_the_queue_longest_waiting_first(corral, agents, project, wait_for):
+    calm = agents.start("calm", cwd=project("a"))
+    later = agents.start("later", cwd=project("b"))
+    earlier = agents.start("earlier", cwd=project("c"))
+    core.goto(core.snapshot(), calm.pane)
+    with store.update() as ui:  # what the sidebar records when a session first shows up
+        for a in (later, earlier):
+            ui["seen"][a.session_id] = time.time()
+    agents.type(earlier, "quick task")
+    wait_for(lambda: state_of(earlier) == "waiting", what="'earlier' done")
+    time.sleep(1.1)  # finish times are in seconds
+    agents.type(later, "quick task")
+    wait_for(lambda: state_of(later) == "waiting", what="'later' done")
+    core.next_waiting(core.snapshot())
+    assert core.snapshot().stage.id == earlier.pane  # waiting longest, though lower in the list
+    core.next_waiting(core.snapshot())
+    assert core.snapshot().stage.id == later.pane
+    core.next_waiting(core.snapshot())
+    assert core.snapshot().stage.id == earlier.pane  # round again
+    core.next_waiting(core.snapshot(), -1)
+    assert core.snapshot().stage.id == later.pane

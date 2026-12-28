@@ -107,3 +107,16 @@ def test_every_key_action_has_a_palette_entry_with_its_key():
     assert {e.action for e in entries} == actions  # nothing missing, nothing extra
     pin = next(e for e in entries if e.action == "pin")
     assert pin.title == "Pin to the top / unpin" and pin.key == "s"
+
+
+def test_needs_you_is_a_queue_longest_waiting_first_asking_or_done():
+    from corral.layout import sort_key
+
+    a, b, c = (
+        st("asked 2m ago", "x", "permission"),
+        st("done 5m ago", "x", "waiting"),
+        st("done now", "x", "waiting"),
+    )
+    a.state_since, b.state_since, c.state_since = 880.0, 700.0, 1000.0
+    rows = layout([c, a, b, st("busy", "x", "working")], False, set(), sort=sort_key("needs you", costs={}))
+    assert [r.session.display_name for r in rows] == ["done 5m ago", "asked 2m ago", "done now", "busy"]

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths, store, tmux
+from .layout import queue_key
 from .sessions import (
     PERMISSION,
     SHELLS,
@@ -216,16 +217,16 @@ def _stage_index(world: World) -> int:
 
 
 def next_waiting(world: World, step: int = 1) -> None:
+    """Go through the attention queue: whoever has waited longest first (step=1), or back
+    (step=-1). From a session that isn't in the queue, start at its first (or last)."""
+    queue = sorted((s for s in world.sessions if s.needs_you), key=queue_key)
+    if not queue:
+        return
     st = world.stage
-    order = world.sessions
-    cur = _stage_index(world)
-    if cur < 0 and step < 0:
-        cur = len(order)
-    for k in range(1, len(order) + 1):
-        s = order[(cur + k * step) % len(order)]
-        if s.needs_you and (not st or s.pane_id != st.id):
-            goto(world, s.pane_id)
-            return
+    here = next((i for i, s in enumerate(queue) if st and s.pane_id == st.id), None)
+    if here is None:  # start at the front (or the back)
+        here = -1 if step > 0 else 0
+    goto(world, queue[(here + step) % len(queue)].pane_id)  # alone in the queue: stays put
 
 
 def cycle(world: World, step: int) -> None:

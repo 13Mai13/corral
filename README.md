@@ -118,7 +118,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Shift+J` / `Shift+K` (or `Shift`+arrows) | move the session down / up the list. The order sticks: `Alt+1`…`9` follow it, and it survives restarts |
 | `Space`, `Enter`, click | open the session on the stage |
 | `f` | open it full screen (sidebar hidden) |
-| `Tab` / `Shift+Tab` | next / previous session waiting for you |
+| `Tab` / `Shift+Tab` | next / previous session waiting for you: whoever has waited longest first |
 | `b` | back to the previous session |
 | `Shift+R` | restart the agent (asks first): it stops and resumes the same conversation, in the same place |
 | `d` | compact rows (one line per session: number, icon, name, state) or expanded; remembered |
@@ -127,7 +127,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `m` | mark the session (`✓`); with marks, `x` closes and `Shift+R` restarts all of them after one question; `Esc` clears the marks |
 | `c` | clone: a new agent in the same folder, named after this one (`api fix 2`) |
 | `s` | pin the session to the top (📌), or unpin it; pinned ones are 1, 2… so `Alt+1` reaches them |
-| `Shift+S` | sort: your order → needs you first → recent first → spend first (pinned stay on top; numbers stay with their session) |
+| `Shift+S` | sort: your order → needs you first → recent first → spend first (pinned stay on top; numbers stay with their session). "Needs you first" is the attention queue: whoever has waited longest at the top, asking or done alike |
 | `Shift+F` | filter: who needs you → working → idle and done → all (the legend line shows the filter) |
 | `Shift+G` | group sessions by folder (on/off); `Space` on a folder header folds or unfolds it |
 | `v` | preview the selected session's screen (live) without putting it on stage |
@@ -145,7 +145,7 @@ Anywhere in corral, one modifier (`Alt`) plus a thumb or home-row key:
 | Key | Does |
 | --- | --- |
 | `Alt+Space` | sidebar ⇄ stage |
-| `Alt+Tab` | next session waiting for you |
+| `Alt+Tab` | next session waiting for you, longest waiting first |
 | `Alt+.` / `Alt+,` | next / previous session on the stage |
 | `Alt+z` | full screen on/off for the session on stage |
 | `Alt+u` | recover a closed session |
