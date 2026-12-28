@@ -242,6 +242,23 @@ Set these as environment variables before running `corral`:
 | `CORRAL_GH_MARK_READ` | unset | set to `1` to also mark an item read on GitHub when you open it from corral |
 | `CORRAL_PROJECT_DIRS` | unset | folders whose subfolders the new-session picker lists, `:`-separated (e.g. `~/code:~/work`) |
 
+### Notifications (`config.toml`)
+
+Choose which notifications you get in `~/.config/corral/config.toml` (or
+`$XDG_CONFIG_HOME/corral/config.toml`), then restart corral. Everything is on by default:
+
+```toml
+[notifications]
+finished = true          # an agent in the background finished
+permission = true        # an agent in the background asks for permission
+github = true            # new GitHub activity
+spend = true             # today's spend reached 80% / 95% of the cap
+sound = "Submarine"      # any macOS sound (Glass, Ping, Pop…); "" for silent
+mute = ["~/scratch"]     # agents in these folders (and below) never notify
+```
+
+`corral doctor` lists anything in the file it couldn't use.
+
 ## Fences (limits)
 
 - Only live sessions are listed. Closed ones are behind `u`.

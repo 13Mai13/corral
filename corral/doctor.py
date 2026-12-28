@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import keys, paths
+from . import config, keys, paths
 
 OK, WARN, FAIL, INFO = "ok", "warn", "fail", "info"
 MIN_TMUX = (3, 2)
@@ -244,6 +244,14 @@ def check_keys(p: Probe) -> Check:
     return Check("keys", OK, f"your keys from {shown}")
 
 
+def check_config(p: Probe) -> Check:
+    shown = str(paths.CONFIG_FILE).replace(str(p.home), "~")
+    problems = config.load().problems
+    if problems:
+        return Check("config", WARN, f"{shown}: " + "; ".join(problems), "fix it in that file")
+    return Check("config", OK, f"{shown}" if paths.CONFIG_FILE.exists() else "the default settings")
+
+
 def check_state(p: Probe) -> Check:
     if p.writable(paths.STATE_DIR):
         return Check("state folder", OK, str(paths.STATE_DIR).replace(str(p.home), "~"))
@@ -257,7 +265,7 @@ def check_state(p: Probe) -> Check:
 
 CHECKS = [
     check_tmux, check_claude, check_jq, check_plugin, check_hooks,
-    check_terminal, check_settings, check_keys, check_state, check_fzf, check_gh, check_notifier,
+    check_terminal, check_settings, check_keys, check_config, check_state, check_fzf, check_gh, check_notifier,
 ]  # fmt: skip
 
 

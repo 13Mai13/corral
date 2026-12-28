@@ -102,6 +102,14 @@ def terminal_notifier():
 
 
 @pytest.fixture
+def config_file():
+    """Where your config.toml goes in the test world; removed afterwards."""
+    path = CONFIG_DIR / "config.toml"
+    yield path
+    path.unlink(missing_ok=True)
+
+
+@pytest.fixture
 def keys_file():
     """Where your keys.toml goes in the test world; removed afterwards."""
     path = CONFIG_DIR / "keys.toml"

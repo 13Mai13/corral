@@ -16,7 +16,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import attention, core, friendly, github, gitstate, keys, paths, recover, store
+from . import attention, config, core, friendly, github, gitstate, keys, paths, recover, store
 from .cost import CostTracker
 from .gitstate import label
 from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key, tags
@@ -50,7 +50,12 @@ def bar(fraction: float, width: int) -> Text:
 # issue titles) can never become AppleScript. Never format them into the script itself.
 NOTIFY_SCRIPT = [
     "-e", "on run argv",
-    "-e", 'display notification (item 2 of argv) with title (item 1 of argv) sound name "Submarine"',
+    "-e", "display notification (item 3 of argv) with title (item 2 of argv) sound name (item 1 of argv)",
+    "-e", "end run",
+]  # fmt: skip
+QUIET_SCRIPT = [
+    "-e", "on run argv",
+    "-e", "display notification (item 3 of argv) with title (item 2 of argv)",
     "-e", "end run",
 ]  # fmt: skip
 
@@ -61,13 +66,20 @@ def _as_text(value: str) -> str:
 
 
 def notify_argv(
-    title: str, text: str, open_cmd: str | None, notifier: str | None, activate: str | None = None
+    title: str,
+    text: str,
+    open_cmd: str | None,
+    notifier: str | None,
+    activate: str | None = None,
+    sound: str = "Submarine",
 ) -> list[str]:
     """The notification command. With terminal-notifier, clicking it runs `open_cmd` (and
     brings the terminal forward); without, a plain macOS notification."""
     if not notifier:
-        return ["osascript", *NOTIFY_SCRIPT, title, text]
-    argv = [notifier, "-title", _as_text(title), "-message", _as_text(text), "-sound", "Submarine"]
+        return ["osascript", *(NOTIFY_SCRIPT if sound else QUIET_SCRIPT), sound, title, text]
+    argv = [notifier, "-title", _as_text(title), "-message", _as_text(text)]
+    if sound:
+        argv += ["-sound", _as_text(sound)]
     if open_cmd:
         argv += ["-execute", open_cmd]
         if activate:
@@ -80,7 +92,7 @@ def open_command(pane: str) -> list[str] | None:
     return core.ctl_cmd("show", pane) if re.fullmatch(r"%[0-9]+", pane) else None
 
 
-def notify_mac(title: str, text: str, pane: str | None = None) -> None:
+def notify_mac(title: str, text: str, pane: str | None = None, sound: str = "Submarine") -> None:
     """A desktop notification. Given the session's pane, clicking it opens that session
     (needs terminal-notifier; without it, the notification just can't be clicked)."""
     cmd = open_command(pane) if pane else None
@@ -90,6 +102,7 @@ def notify_mac(title: str, text: str, pane: str | None = None) -> None:
         shlex.join(cmd) if cmd else None,
         shutil.which("terminal-notifier"),
         os.environ.get("__CFBundleIdentifier"),  # noqa: SIM112 (macOS names it so) the terminal app
+        sound,
     )
     subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -502,6 +515,7 @@ class Sidebar(App):
     AUTO_FOCUS = None
     HINT = "␣ open  f full  n new  u recover\nr rename  x close  /find  ?help"
     last_states: dict[str, str] = {}  # session id → state at the last tick (see attention)
+    settings: config.Config = config.Config()  # yours from config.toml, once mounted
     keymap: dict[str, str] = keys.KEYMAP  # yours from keys.toml, once mounted
 
     def __init__(self) -> None:
@@ -540,8 +554,11 @@ class Sidebar(App):
     def on_mount(self) -> None:
         custom = keys.load()
         self.keymap = custom.sidebar
-        if custom.problems:
-            self.flash("keys.toml has problems: see corral doctor", timeout=8.0, style="bold yellow")
+        self.settings = config.load()
+        bad = [name for name, problems in (("keys.toml", custom.problems), ("config.toml", self.settings.problems))
+               if problems]  # fmt: skip
+        if bad:
+            self.flash(f"{' and '.join(bad)}: see corral doctor", timeout=8.0, style="bold yellow")
         ui = store.load()
         self.rows.grouped, self.rows.collapsed = bool(ui.get("grouped")), set(ui.get("collapsed") or [])
         self.rows.show = ui.get("show") if ui.get("show") in SHOWS else "all"
@@ -594,8 +611,9 @@ class Sidebar(App):
 
     def _announce(self, w: core.World, stage: str | None) -> None:
         """A desktop notification for each session that just finished in the background."""
-        for title, text, pane in attention.to_notify(self.last_states, w.sessions, stage):
-            notify_mac(title, text, pane)  # clicking it opens that session
+        policy = self.settings.notifications
+        for title, text, pane in attention.to_notify(self.last_states, w.sessions, stage, policy):
+            notify_mac(title, text, pane, policy.sound)  # clicking it opens that session
         self.last_states = {s.session_id: s.state for s in w.sessions}
 
     def _mark_seen(self, w: core.World) -> None:
@@ -689,8 +707,8 @@ class Sidebar(App):
                 {i.key for i in items} & (set(gh.get("notified", [])) | {i.key for i in new})
             )
             gh["checked_at"] = time.time()
-        if new:
-            notify_mac(*github.summary(new))
+        if new and self.settings.notifications.github:
+            notify_mac(*github.summary(new), sound=self.settings.notifications.sound)
 
     def _draw_header(self, total: float, ready: bool) -> None:
         width = max(self.size.width - 2, 10)
@@ -725,7 +743,12 @@ class Sidebar(App):
         due = [t for t in THRESHOLDS if pct >= t and t not in done]
         if not due:
             return
-        notify_mac("Claude spend", f"${total:,.2f} of ${paths.DAILY_CAP:,.0f} today ({pct:.0f}%)")
+        if self.settings.notifications.spend:
+            notify_mac(
+                "Claude spend",
+                f"${total:,.2f} of ${paths.DAILY_CAP:,.0f} today ({pct:.0f}%)",
+                sound=self.settings.notifications.sound,
+            )
         with store.update() as ui:
             ui["notified"] = {day: sorted(done | set(due))}
 

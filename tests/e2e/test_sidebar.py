@@ -653,3 +653,22 @@ def test_clicking_a_notification_opens_that_session(
     click = dict(zip(argv[1::2], argv[2::2], strict=True))["-execute"]
     subprocess.run(["sh", "-c", click], check=True)  # what terminal-notifier runs on a click
     assert core.snapshot().stage.id == busy.pane
+
+
+def test_config_toml_turns_off_finished_notifications_but_not_permission_requests(
+    corral_app, agents, project, notifications, config_file, wait_for
+):
+    config_file.write_text("[notifications]\nfinished = false\n")
+    app = corral_app()
+    agents.start("watched", cwd=project("a"))
+    busy = agents.start("busy", cwd=project("b"), work=2)
+    asking = agents.start("asking", cwd=project("c"))
+    wait_for(lambda: "asking" in app.screen(), what="listed")
+    app.press("Space")  # "watched" on stage
+    agents.type(busy, "a task")
+    wait_for(lambda: "working" in second_line(app, "busy"), what="busy working")
+    wait_for(lambda: "working" not in second_line(app, "busy"), what="busy finished")
+    agents.type(asking, "/ask Bash")
+    wait_for(notifications, timeout=15, what="the permission notification")
+    time.sleep(1)
+    assert [n[-2] for n in notifications()] == ["🔴 asking needs you"]  # and nothing for "busy"

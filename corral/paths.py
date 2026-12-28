@@ -23,6 +23,7 @@ CONFIG_DIR = Path(
     setting("CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "corral"
 )
 KEYS_FILE = CONFIG_DIR / "keys.toml"  # your own keys (see keys.load)
+CONFIG_FILE = CONFIG_DIR / "config.toml"  # your settings (see config.load)
 
 # Settings that didn't parse: (name, value, what was used instead). `corral doctor` shows them.
 SETTING_ERRORS: list[tuple[str, str, str]] = []

@@ -1,0 +1,1 @@
+**Choose your notifications** in `~/.config/corral/config.toml`: turn off finished, permission, GitHub or spend notifications, change or silence the sound, and mute folders whose agents should never notify. `corral doctor` reports anything it can't use.
