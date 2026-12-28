@@ -7,6 +7,8 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 ### Added
 
 - **Resizable sidebar (`<` `>`):** narrower or wider by two columns, or drag the border with the mouse. The width is remembered, and a terminal resize no longer snaps it back to the default.
+- **Compact rows (`d`):** one line per session (number, icon, name, `idle 3m`), twice as many on screen; `d` again for the full rows. Remembered.
+- **Your own keys:** `~/.config/corral/keys.toml` changes any sidebar or global key (`pin = "p"`, `zoom = "M-m"`). Keys you don't name keep their defaults, and `corral doctor` reports unknown actions, keys that moved to another action, and a file that doesn't parse.
 - **Command palette (`;`):** find and run any sidebar action by typing a few letters; each entry shows its key, so you learn them as you go.
 - **One list of all your sessions (`u`):** running ones first (`● running`; Enter puts it on stage), then everything open last time, then closed ones (Enter resumes it).
 - **Notes and tags (`t`):** a one-line note on a session, shown under its row (`📝 design review #blocked`). `#words` are tags, and `/` find searches notes, so `/#blocked` finds every blocked session. Kept across restarts.

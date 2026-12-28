@@ -120,6 +120,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Tab` / `Shift+Tab` | next / previous session waiting for you |
 | `b` | back to the previous session |
 | `Shift+R` | restart the agent (asks first): it stops and resumes the same conversation, in the same place |
+| `d` | compact rows (one line per session: number, icon, name, state) or expanded; remembered |
 | `t` | a one-line note on the session, shown under its row; `#words` in it are tags, and `/` finds them (`/#blocked`) |
 | `<` `>` | narrower / wider sidebar. Dragging the border with the mouse works too; corral keeps the width you choose, also after the terminal resizes |
 | `m` | mark the session (`✓`); with marks, `x` closes and `Shift+R` restarts all of them after one question; `Esc` clears the marks |
@@ -155,6 +156,29 @@ These skip the `Alt` keys Claude's own prompt uses (`Alt+b`/`Alt+f`/`Alt+d` word
 full screen, and `Alt+Space` brings the sidebar back. The `Alt` keys only apply inside the corral
 session. In any other tmux session they behave as before. On macOS, your terminal has to send
 Option as `Alt`; see [Terminals](#terminals).
+
+### Your own keys
+
+Put the keys you want in `~/.config/corral/keys.toml` (or `$XDG_CONFIG_HOME/corral/keys.toml`),
+then restart corral. Name an action and give it a key or a list of keys. Those replace the
+action's own keys, and everything you don't name keeps its default:
+
+```toml
+[sidebar]
+pin = "p"
+kill = ["X", "delete"]
+
+[global]            # tmux key names: M- is Alt
+zoom = "M-m"
+```
+
+Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
+`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `preview`, `group`, `pin`,
+`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
+Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
+
+If a key you pick already belonged to another action, it moves to yours. `corral doctor` lists
+anything it couldn't use (an unknown action, a key that moved, a file that doesn't parse).
 
 ### Terminals
 

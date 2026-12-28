@@ -112,3 +112,11 @@ def test_render_summary_and_exit_code(tmp_path, monkeypatch):
     assert "✗ tmux" in text and "→ brew install tmux" in text and "1 problem to fix" in text
     monkeypatch.setattr(doctor, "run_checks", lambda: checks)
     assert doctor.main([]) == 1
+
+
+def test_keys_file_problems_are_warnings(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "KEYS_FILE", tmp_path / "keys.toml")
+    assert doctor.check_keys(FakeProbe(tmp_path)).status == doctor.OK
+    (tmp_path / "keys.toml").write_text('[sidebar]\npin = "x"\n')
+    check = doctor.check_keys(FakeProbe(tmp_path))
+    assert check.status == doctor.WARN and "x was kill, now pin" in check.detail

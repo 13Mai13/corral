@@ -549,6 +549,49 @@ def test_greater_and_less_than_widen_and_narrow_the_sidebar(corral_app, agents, 
     wait_for(lambda: width() == start + 2, what="a narrower sidebar")
 
 
+def test_d_switches_to_one_line_per_session_and_back(corral_app, agents, project, wait_for):
+    app = corral_app()
+    agents.start("alpha", cwd=project("folder-a"))
+    agents.start("bravo", cwd=project("folder-b"))
+    wait_for(lambda: "folder-b" in app.screen(), what="both listed, two lines each")
+    app.press("d")
+    wait_for(
+        lambda: "folder-a" not in app.screen() and "alpha" in app.screen(), what="compact: no second line"
+    )
+    lines = app.screen().splitlines()
+    alpha, bravo = (next(i for i, line in enumerate(lines) if n in line) for n in ("alpha", "bravo"))
+    assert bravo == alpha + 1  # one line per session
+    assert "idle" in lines[alpha] or "s " in lines[alpha]  # the state still shows, briefly
+    app.press("d")
+    wait_for(lambda: "folder-a" in app.screen(), what="expanded again")
+
+
+def test_compact_rows_are_remembered_after_a_restart(corral_app, agents, project, tmux, wait_for):
+    app = corral_app()
+    agents.start("alpha", cwd=project("folder-a"))
+    wait_for(lambda: "folder-a" in app.screen(), what="listed")
+    app.press("d")
+    wait_for(lambda: "folder-a" not in app.screen(), what="compact")
+    tmux("respawn-pane", "-k", "-t", app.sidebar, str(Path(sys.executable).with_name("corral-sidebar")))
+    wait_for(
+        lambda: "alpha" in app.screen() and "folder-a" not in app.screen(),
+        what="still compact after a restart",
+    )
+
+
+def test_keys_from_keys_toml_replace_the_defaults(corral_app, agents, project, keys_file, wait_for):
+    keys_file.write_text('[sidebar]\npin = "p"\n')
+    app = corral_app()
+    agents.start("alpha", cwd=project("a"))
+    agents.start("bravo", cwd=project("b"))
+    wait_for(lambda: "bravo" in app.screen(), what="listed")
+    app.press("j", "s")  # s no longer pins
+    time.sleep(0.5)
+    assert "📌" not in app.screen()
+    app.press("p")
+    wait_for(lambda: "📌" in app.screen(), what="pinned with p")
+
+
 def test_semicolon_opens_a_command_palette_that_runs_actions(corral_app, agents, project, wait_for):
     app = corral_app()
     agents.start("alpha", cwd=project("a"))

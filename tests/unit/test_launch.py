@@ -1,4 +1,4 @@
-from corral import core, launch, paths
+from corral import core, keys, launch, paths
 
 
 def test_bindings_only_apply_inside_the_session_and_pass_through_elsewhere():
@@ -27,3 +27,11 @@ def test_recent_dirs_lists_project_dir_children(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "HISTORY_FILE", tmp_path / "none.jsonl")
     monkeypatch.setattr(paths, "PROJECT_DIRS", [str(tmp_path / "proj"), str(tmp_path / "missing")])
     assert core.recent_dirs() == [str(tmp_path / "proj" / "a")]
+
+
+def test_your_global_keys_are_bound_instead_of_the_defaults():
+    mine = {k: a for k, a in keys.GLOBAL_KEYS.items() if a != "zoom"} | {"M-m": "zoom"}
+    cmds = launch.key_bindings("corral", "/x/corral-ctl", mine)
+    zoom = next(c for c in cmds if c[2] == "M-m")
+    assert zoom[6] == "run-shell -b '/x/corral-ctl zoom'"
+    assert "M-z" not in {c[2] for c in cmds}
