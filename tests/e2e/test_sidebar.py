@@ -1,6 +1,7 @@
 """The real sidebar, driven by keystrokes; checked on screen and in tmux."""
 
 import os
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -709,4 +710,24 @@ def test_a_working_agent_that_goes_quiet_is_flagged_and_announced_once(
     sent = wait_for(notifications, what="the notification")
     assert sent[0][-2:] == ["🟠 api may be stuck", "no activity for a while"]
     time.sleep(1.5)
+    assert len(notifications()) == 1
+
+
+def test_an_agent_that_finishes_while_the_sidebar_restarts_is_still_announced_once(
+    corral_app, agents, project, notifications, tmux, wait_for
+):
+    app = corral_app()
+    agents.start("watched", cwd=project("a"))
+    busy = agents.start("busy", cwd=project("b"), work=3)
+    wait_for(lambda: "busy" in app.screen(), what="listed")
+    app.press("Space")  # "watched" on stage
+    agents.type(busy, "a task")
+    wait_for(lambda: "working" in second_line(app, "busy"), what="busy working")
+    sidebar = shlex.quote(str(Path(sys.executable).with_name("corral-sidebar")))
+    tmux("respawn-pane", "-k", "-t", app.sidebar, f"sleep 5; exec {sidebar}")  # down while it finishes
+    sent = wait_for(notifications, timeout=20, what="the notification after the restart")
+    assert sent[0][-2:] == ["✅ busy finished", "ready for you"]
+    tmux("respawn-pane", "-k", "-t", app.sidebar, sidebar)  # and again: nothing new to say
+    wait_for(lambda: "busy" in app.screen(), what="the sidebar back")
+    time.sleep(2)
     assert len(notifications()) == 1

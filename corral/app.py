@@ -42,6 +42,7 @@ STATE_WORDS = {  # what the row's second line says, and its colour
 }
 ICONS = {WORKING: "🟢", PERMISSION: "🔴", WAITING: "🟡", IDLE: "⚪"}  # 🔴: blocked until you answer
 ROW_HEIGHT = 2
+LOOK_FRESH = 300  # seconds: a saved look older than this is stale (corral was off), not a restart
 
 
 def state_of_row(s: Session, now: float) -> tuple[str, str, str]:
@@ -533,7 +534,9 @@ class Sidebar(App):
     ENABLE_COMMAND_PALETTE = False
     AUTO_FOCUS = None
     HINT = "␣ open  f full  n new  u recover\nr rename  x close  /find  ?help"
-    last_states: dict[str, str] = {}  # session id → state at the last tick (see attention)
+    last_states: dict[str, str] | None = None  # session id → state at the last tick (see attention)
+    announced: dict[str, str]  # session id → the last event notified (see attention)
+    _looked_at = 0.0  # when last_states was last saved
     settings: config.Config = config.Config()  # yours from config.toml, once mounted
     keymap: dict[str, str] = keys.KEYMAP  # yours from keys.toml, once mounted
 
@@ -571,6 +574,7 @@ class Sidebar(App):
             yield FindLine()
 
     def on_mount(self) -> None:
+        self.announced = {}
         custom = keys.load()
         self.keymap = custom.sidebar
         self.settings = config.load()
@@ -631,8 +635,20 @@ class Sidebar(App):
 
     def _announce(self, w: core.World, stage: str | None) -> None:
         """A desktop notification for each session that just finished in the background."""
-        events = attention.to_notify(self.last_states, w.sessions, stage, self.settings.notifications)
-        self.last_states = {s.session_id: attention.state_key(s) for s in w.sessions}
+        if self.last_states is None:  # just started: carry on from where the last sidebar was
+            saved = w.ui.get("looked") or {}
+            fresh = time.time() - float(saved.get("at") or 0) < LOOK_FRESH
+            self.last_states = dict(saved.get("states") or {}) if fresh else {}
+        events = attention.to_notify(
+            self.last_states, w.sessions, stage, self.settings.notifications, self.announced
+        )
+        states = {s.session_id: attention.state_key(s) for s in w.sessions}
+        if states != self.last_states or self._looked_at < time.time() - 60:
+            with store.update() as ui:  # so a restarted sidebar neither repeats nor misses an event
+                ui["looked"] = {"at": time.time(), "states": states}
+            self._looked_at = time.time()
+        self.last_states = states
+        self.announced = {k: v for k, v in self.announced.items() if k in states}  # (closed ones go)
         if events or w.ui.get("held"):  # (held ones go out as a summary once it's over)
             self._send(events)
 

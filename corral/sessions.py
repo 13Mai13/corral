@@ -32,7 +32,8 @@ class Session:
     state_since: float = 0.0  # seconds; when the session entered its current state
     doing: str | None = None  # the tool step it's running, e.g. "Bash pytest -x"
     stuck: bool = False  # working, but nothing has moved for a while (see may_be_stuck)
-    asking: str = ""  # what a permission prompt asks, from the hook's message
+    asking: str = ""
+    asked_at: float = 0.0  # when that permission prompt came (its hook event's time)  # what a permission prompt asks, from the hook's message
     pinned: bool = False  # pinned to the top (s)
     note: str = ""  # a one-line note (t); #words are tags
     git: object = None  # gitstate.GitState of its folder (looked up by the sidebar, not by commands)

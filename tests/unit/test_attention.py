@@ -7,8 +7,9 @@ from corral.attention import state_key, to_notify
 
 def s(name, state, pane="%1", sid=None):
     return SimpleNamespace(
-        session_id=sid or name, display_name=name, state=state, pane_id=pane, asking="", cwd="/work/api"
-    )
+        session_id=sid or name, display_name=name, state=state, pane_id=pane, asking="", cwd="/work/api",
+        stuck=False, asked_at=0.0, status_updated_at=0.0, last_active=0.0,
+    )  # fmt: skip
 
 
 def test_a_background_agent_that_finishes_is_announced():
@@ -115,3 +116,22 @@ def test_the_short_status_counts_who_needs_you_and_who_works():
     quiet.stuck = True
     assert short_status([quiet]) == "🟠1"
     assert short_status([s("e", "idle")]) == ""  # nothing to say: the status line stays clean
+
+
+def test_the_same_permission_request_never_notifies_twice_even_if_its_state_flickers():
+    asking = s("api", "permission")
+    asking.asked_at = 500.0
+    announced = {}
+    assert len(to_notify({"api": "working"}, [asking], None, announced=announced)) == 1
+    # the session file briefly says it moved on, then the same request shows again
+    assert to_notify({"api": "working"}, [asking], None, announced=announced) == []
+    asking.asked_at = 900.0  # a new request
+    assert len(to_notify({"api": "working"}, [asking], None, announced=announced)) == 1
+
+
+def test_the_same_finish_never_notifies_twice():
+    done = s("api", "waiting")
+    done.status_updated_at = 700.0
+    announced = {}
+    assert len(to_notify({"api": "working"}, [done], None, announced=announced)) == 1
+    assert to_notify({"api": "working"}, [done], None, announced=announced) == []
