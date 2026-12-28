@@ -6,7 +6,7 @@ from corral.attention import to_notify
 
 
 def s(name, state, pane="%1", sid=None):
-    return SimpleNamespace(session_id=sid or name, display_name=name, state=state, pane_id=pane, doing=None)
+    return SimpleNamespace(session_id=sid or name, display_name=name, state=state, pane_id=pane, asking="")
 
 
 def test_a_background_agent_that_finishes_is_announced():
@@ -30,3 +30,21 @@ def test_not_for_sessions_seen_for_the_first_time():
 
 def test_finished_and_already_seen_is_not_news():
     assert to_notify({"api": "working"}, [s("api", "idle")], stage=None) == []
+
+
+def test_a_permission_request_is_announced_with_what_it_asks():
+    asking = s("api", "permission", pane="%2")
+    asking.asking = "Claude needs your permission to use Bash"  # the hook's message
+    assert to_notify({"api": "working"}, [asking], stage="%9") == [
+        ("🔴 api needs you", "Claude needs your permission to use Bash")
+    ]
+
+
+def test_a_permission_request_without_details_still_says_so():
+    assert to_notify({"api": "working"}, [s("api", "permission")], stage=None) == [
+        ("🔴 api needs you", "it's asking for permission")
+    ]
+
+
+def test_a_permission_request_is_announced_once():
+    assert to_notify({"api": "permission"}, [s("api", "permission")], stage=None) == []
