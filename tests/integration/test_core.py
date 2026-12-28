@@ -70,9 +70,58 @@ def test_agents_left_in_a_detached_tmux_session_are_adopted(corral, agents, proj
     monkeypatch.delenv("CORRAL_NO_ADOPT")
     tmux("new-session", "-d", "-s", "forgotten", "sleep 3600")
     agents.start("left behind", cwd=project("a"), session="forgotten")
+    with store.update() as ui:
+        ui["adopt"] = True  # you said yes once
     assert names(core.snapshot()) == []
     assert core.adopt(core.snapshot()) == 1
     assert names(core.snapshot()) == ["left behind"]
+
+
+def leave_one_behind(agents, project, tmux):
+    tmux("new-session", "-d", "-s", "forgotten", "sleep 3600")
+    return agents.start("left behind", cwd=project("a"), session="forgotten")
+
+
+@pytest.mark.parametrize("answer", [None, False])
+def test_until_you_say_yes_nothing_is_moved_in(corral, agents, project, monkeypatch, tmux, answer):
+    monkeypatch.delenv("CORRAL_NO_ADOPT")
+    leave_one_behind(agents, project, tmux)
+    with store.update() as ui:
+        ui["adopt"] = answer  # None: not asked yet; False: you said no
+    assert core.adopt(core.snapshot()) == 0
+    assert [s.display_name for s in core.adoptable(core.snapshot())] == ["left behind"]
+    assert core.adopt(core.snapshot(), force=True) == 1  # corral-ctl adopt: you asked for it
+    assert names(core.snapshot()) == ["left behind"]
+
+
+def test_corral_asks_once_listing_what_it_would_move_in(corral, agents, project, monkeypatch, tmux):
+    monkeypatch.delenv("CORRAL_NO_ADOPT")
+    leave_one_behind(agents, project, tmux)
+    with store.update() as ui:
+        ui["adopt"] = None
+    asked = []
+    core.offer_adoption(lambda question: asked.append(question) or "y")
+    assert "left behind" in asked[0] and "forgotten" in asked[0]
+    assert store.load()["adopt"] is True
+    assert names(core.snapshot()) == ["left behind"]  # moved in right away
+    core.offer_adoption(lambda question: asked.append(question) or "n")
+    assert len(asked) == 1  # never asked again
+
+
+def test_saying_no_leaves_them_and_is_remembered(corral, agents, project, monkeypatch, tmux):
+    monkeypatch.delenv("CORRAL_NO_ADOPT")
+    leave_one_behind(agents, project, tmux)
+    with store.update() as ui:
+        ui["adopt"] = None
+    core.offer_adoption(lambda question: "n")
+    assert store.load()["adopt"] is False and names(core.snapshot()) == []
+
+
+def test_people_who_used_corral_before_this_keep_automatic_adoption():
+    paths.UI_FILE.write_text('{"order": []}')  # a state file from before the question existed
+    assert store.load()["adopt"] is True
+    paths.UI_FILE.unlink()
+    assert store.load()["adopt"] is None  # a new user: corral will ask
 
 
 def test_a_new_session_runs_the_agent_in_its_folder_and_goes_on_stage(
