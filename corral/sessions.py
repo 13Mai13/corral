@@ -31,6 +31,7 @@ class Session:
     last_active: float = 0.0  # seconds; latest of the session file and the transcript
     state_since: float = 0.0  # seconds; when the session entered its current state
     doing: str | None = None  # the tool step it's running, e.g. "Bash pytest -x"
+    asking: str = ""  # what a permission prompt asks, from the hook's message
     pinned: bool = False  # pinned to the top (s)
     note: str = ""  # a one-line note (t); #words are tags
     git: object = None  # gitstate.GitState of its folder (looked up by the sidebar, not by commands)

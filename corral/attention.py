@@ -1,7 +1,7 @@
 """What deserves a desktop notification. Pure: compares the states corral saw last time
 with the states now, so each event is announced once, at the moment it happens."""
 
-from .sessions import WAITING, WORKING
+from .sessions import PERMISSION, WAITING, WORKING
 
 
 def to_notify(before: dict[str, str], sessions, stage: str | None) -> list[tuple[str, str]]:
@@ -16,4 +16,6 @@ def to_notify(before: dict[str, str], sessions, stage: str | None) -> list[tuple
             continue
         if was == WORKING and s.state == WAITING:
             out.append((f"✅ {s.display_name} finished", "ready for you"))
+        elif s.state == PERMISSION and was != PERMISSION:
+            out.append((f"🔴 {s.display_name} needs you", s.asking or "it's asking for permission"))
     return out

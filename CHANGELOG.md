@@ -6,6 +6,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- **A notification when a background agent asks for permission:** `🔴 api needs you`, with the agent's own question (`Claude needs your permission to use Bash`), once per request.
 - **A notification when a background agent finishes:** `✅ api finished`, once, when an agent that isn't on the stage goes from working to waiting for you.
 - **Compact rows (`d`):** one line per session (number, icon, name, `idle 3m`), twice as many on screen; `d` again for the full rows. Remembered.
 - **Your own keys:** `~/.config/corral/keys.toml` changes any sidebar or global key (`pin = "p"`, `zoom = "M-m"`). Keys you don't name keep their defaults, and `corral doctor` reports unknown actions, keys that moved to another action, and a file that doesn't parse.

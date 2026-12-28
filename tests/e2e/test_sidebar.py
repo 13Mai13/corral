@@ -606,3 +606,16 @@ def test_a_background_agent_that_finishes_sends_a_desktop_notification(
     wait_for(lambda: "working" not in second_line(app, "watched"), what="watched finished")
     time.sleep(1.5)  # a tick or two later
     assert len(notifications()) == 1
+
+
+def test_a_permission_request_in_the_background_sends_a_notification_saying_what_it_asks(
+    corral_app, agents, project, notifications, wait_for
+):
+    app = corral_app()
+    agents.start("watched", cwd=project("a"))
+    asking = agents.start("asking", cwd=project("b"))
+    wait_for(lambda: "asking" in app.screen(), what="listed")
+    app.press("Space")  # "watched" on stage
+    agents.type(asking, "/ask Bash")
+    sent = wait_for(notifications, timeout=15, what="the notification")
+    assert sent[0][-2:] == ["🔴 asking needs you", "Claude needs your permission to use Bash"]
