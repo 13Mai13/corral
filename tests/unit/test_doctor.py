@@ -133,3 +133,11 @@ def test_terminal_notifier_is_suggested_on_macos_for_clickable_notifications(tmp
     assert (
         doctor.check_notifier(FakeProbe(tmp_path, programs=())).status == doctor.INFO
     )  # not macOS: nothing to add
+
+
+def test_config_file_problems_are_warnings(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "CONFIG_FILE", tmp_path / "config.toml")
+    assert doctor.check_config(FakeProbe(tmp_path)).status == doctor.OK
+    (tmp_path / "config.toml").write_text("[notifications]\nfinished = 1\n")
+    check = doctor.check_config(FakeProbe(tmp_path))
+    assert check.status == doctor.WARN and "notifications.finished should be true or false" in check.detail

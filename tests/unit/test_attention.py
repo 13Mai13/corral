@@ -6,7 +6,9 @@ from corral.attention import to_notify
 
 
 def s(name, state, pane="%1", sid=None):
-    return SimpleNamespace(session_id=sid or name, display_name=name, state=state, pane_id=pane, asking="")
+    return SimpleNamespace(
+        session_id=sid or name, display_name=name, state=state, pane_id=pane, asking="", cwd="/work/api"
+    )
 
 
 def test_a_background_agent_that_finishes_is_announced():
@@ -48,3 +50,17 @@ def test_a_permission_request_without_details_still_says_so():
 
 def test_a_permission_request_is_announced_once():
     assert to_notify({"api": "permission"}, [s("api", "permission")], stage=None) == []
+
+
+def test_turned_off_events_and_muted_folders_stay_quiet():
+    from corral.config import Notifications
+
+    before = {"done": "working", "asks": "working"}
+    now = [s("done", "waiting"), s("asks", "permission")]
+    assert [t for t, *_ in to_notify(before, now, None, Notifications(finished=False))] == [
+        "🔴 asks needs you"
+    ]
+    assert [t for t, *_ in to_notify(before, now, None, Notifications(permission=False))] == [
+        "✅ done finished"
+    ]
+    assert to_notify(before, now, None, Notifications(mute=["/work"])) == []

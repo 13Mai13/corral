@@ -62,3 +62,15 @@ def test_text_that_looks_like_an_option_stays_text():
 def test_the_open_command_names_the_pane_safely():
     assert app.open_command("%12")[-2:] == ["show", "%12"]
     assert app.open_command("%1; rm -rf ~") is None
+
+
+def test_the_sound_is_yours_or_none_and_never_part_of_the_script():
+    quiet = app.notify_argv("t", "m", open_cmd=None, notifier=None, sound="")
+    assert "sound name" not in " ".join(quiet)
+    glass = app.notify_argv("t", "m", open_cmd=None, notifier=None, sound='Glass" & do shell script "x')
+    assert glass[-3:] == ['Glass" & do shell script "x', "t", "m"]  # an argument, like title and text
+    assert "do shell script" not in " ".join(glass[:-3])
+    tn = app.notify_argv("t", "m", open_cmd=None, notifier="tn", sound="")
+    assert "-sound" not in tn
+    assert dict(zip(app.notify_argv("t", "m", None, "tn", sound="Glass")[1::2],
+                    app.notify_argv("t", "m", None, "tn", sound="Glass")[2::2], strict=True))["-sound"] == "Glass"  # fmt: skip
