@@ -147,3 +147,22 @@ def test_the_history_lists_running_and_closed_sessions_and_opens_a_running_one(
         what="the running one on stage",
     )
     assert [s.display_name for s in core.snapshot().sessions].count("live one") == 1  # not started twice
+
+
+def test_show_puts_that_pane_on_the_stage_and_focuses_it(command, agents, project, tmux):
+    """What clicking a notification runs."""
+    command("corral", "--no-attach")
+    agents.start("first", cwd=project("a"))
+    second = agents.start("second", cwd=project("b"))
+    command("corral-ctl", "goto", "1")
+    assert command("corral-ctl", "show", second.pane).returncode == 0
+    assert core.snapshot().stage.id == second.pane
+    assert tmux("display-message", "-p", "-t", "corral:main", "#{pane_id}") == second.pane
+
+
+def test_show_ignores_a_pane_that_is_gone(command, agents, project):
+    command("corral", "--no-attach")
+    first = agents.start("first", cwd=project("a"))
+    command("corral-ctl", "goto", "1")
+    assert command("corral-ctl", "show", "%999").returncode == 0  # the session closed since
+    assert core.snapshot().stage.id == first.pane

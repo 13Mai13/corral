@@ -318,6 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("n", type=int)
     c = sub.add_parser("cycle")
     c.add_argument("step", type=int)
+    sh = sub.add_parser("show")  # what clicking a notification runs
+    sh.add_argument("pane")
     pv = sub.add_parser("preview")
     pv.add_argument("pane")
     t = sub.add_parser("toggle")
@@ -356,6 +358,9 @@ def main(argv: list[str] | None = None) -> int:
     w = core.snapshot()
     if args.cmd == "goto":
         core.goto_index(w, args.n)
+    elif args.cmd == "show":
+        if w.by_pane(args.pane):  # it may have closed since the notification
+            core.goto(w, args.pane)
     elif args.cmd == "back":
         core.back(w)
     elif args.cmd == "next-waiting":

@@ -7,6 +7,7 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 ### Added
 
 - **An attention queue:** `Tab` / `Alt+Tab` now go to whoever has waited longest (asking for permission or done alike), then the next, round again; `Shift+Tab` goes back. The "needs you first" sort (`Shift+S`) shows the same queue as a list.
+- **Click a notification to open that session:** with `terminal-notifier` installed, clicking an agent's notification puts it on the stage, focused, and brings your terminal forward. Without it, notifications work as before; `corral doctor` suggests it.
 - **A notification when a background agent asks for permission:** `🔴 api needs you`, with the agent's own question (`Claude needs your permission to use Bash`), once per request.
 - **A notification when a background agent finishes:** `✅ api finished`, once, when an agent that isn't on the stage goes from working to waiting for you.
 - **Resizable sidebar (`<` `>`):** narrower or wider by two columns, or drag the border with the mouse. The width is remembered, and a terminal resize no longer snaps it back to the default.

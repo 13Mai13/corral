@@ -124,6 +124,19 @@ def check_fzf(p: Probe) -> Check:
     return Check("fzf", INFO, "optional; pickers fall back to numbered lists", install_hint("fzf", p))
 
 
+def check_notifier(p: Probe) -> Check:
+    if p.which("terminal-notifier"):
+        return Check("notifications", OK, "clicking one opens that session")
+    if not p.which("osascript"):  # not macOS
+        return Check("notifications", INFO, "desktop notifications are macOS only for now")
+    return Check(
+        "notifications",
+        INFO,
+        "optional: with terminal-notifier, a click on a notification opens that session",
+        install_hint("terminal-notifier", p),
+    )
+
+
 def check_gh(p: Probe) -> Check:
     if paths.setting("GH_POLL", "900") == "0":
         return Check("GitHub", INFO, "notifications turned off (CORRAL_GH_POLL=0)")
@@ -244,7 +257,7 @@ def check_state(p: Probe) -> Check:
 
 CHECKS = [
     check_tmux, check_claude, check_jq, check_plugin, check_hooks,
-    check_terminal, check_settings, check_keys, check_state, check_fzf, check_gh,
+    check_terminal, check_settings, check_keys, check_state, check_fzf, check_gh, check_notifier,
 ]  # fmt: skip
 
 

@@ -5,7 +5,7 @@ from .sessions import PERMISSION, WAITING, WORKING
 
 
 def to_notify(before: dict[str, str], sessions, stage: str | None) -> list[tuple[str, str]]:
-    """(title, text) for each session that just changed in a way you'd want to hear about.
+    """(title, text, pane) for each session that just changed in a way you'd want to hear about.
 
     `before` maps session id → state at the last look; sessions not in it are new (nothing
     to announce). The session on stage (`stage`, a pane id) is the one you're watching."""
@@ -15,7 +15,9 @@ def to_notify(before: dict[str, str], sessions, stage: str | None) -> list[tuple
         if was is None or s.pane_id == stage:
             continue
         if was == WORKING and s.state == WAITING:
-            out.append((f"✅ {s.display_name} finished", "ready for you"))
+            out.append((f"✅ {s.display_name} finished", "ready for you", s.pane_id))
         elif s.state == PERMISSION and was != PERMISSION:
-            out.append((f"🔴 {s.display_name} needs you", s.asking or "it's asking for permission"))
+            out.append(
+                (f"🔴 {s.display_name} needs you", s.asking or "it's asking for permission", s.pane_id)
+            )
     return out

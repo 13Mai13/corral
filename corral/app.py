@@ -1,6 +1,9 @@
 """The sidebar: a Textual app in the left pane of the corral main window."""
 
 import os
+import re
+import shlex
+import shutil
 import subprocess
 import time
 
@@ -52,10 +55,43 @@ NOTIFY_SCRIPT = [
 ]  # fmt: skip
 
 
-def notify_mac(title: str, text: str) -> None:
-    subprocess.Popen(
-        ["osascript", *NOTIFY_SCRIPT, title, text], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+def _as_text(value: str) -> str:
+    """terminal-notifier reads a value starting with - or \\ as something else: keep it text."""
+    return "\u200b" + value if value.startswith(("-", "\\")) else value
+
+
+def notify_argv(
+    title: str, text: str, open_cmd: str | None, notifier: str | None, activate: str | None = None
+) -> list[str]:
+    """The notification command. With terminal-notifier, clicking it runs `open_cmd` (and
+    brings the terminal forward); without, a plain macOS notification."""
+    if not notifier:
+        return ["osascript", *NOTIFY_SCRIPT, title, text]
+    argv = [notifier, "-title", _as_text(title), "-message", _as_text(text), "-sound", "Submarine"]
+    if open_cmd:
+        argv += ["-execute", open_cmd]
+        if activate:
+            argv += ["-activate", activate]
+    return argv
+
+
+def open_command(pane: str) -> list[str] | None:
+    """corral-ctl show <pane>, for a pane id like %12; None for anything else."""
+    return core.ctl_cmd("show", pane) if re.fullmatch(r"%[0-9]+", pane) else None
+
+
+def notify_mac(title: str, text: str, pane: str | None = None) -> None:
+    """A desktop notification. Given the session's pane, clicking it opens that session
+    (needs terminal-notifier; without it, the notification just can't be clicked)."""
+    cmd = open_command(pane) if pane else None
+    argv = notify_argv(
+        title,
+        text,
+        shlex.join(cmd) if cmd else None,
+        shutil.which("terminal-notifier"),
+        os.environ.get("__CFBundleIdentifier"),  # noqa: SIM112 (macOS names it so) the terminal app
     )
+    subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class Rows(Static):
@@ -558,8 +594,8 @@ class Sidebar(App):
 
     def _announce(self, w: core.World, stage: str | None) -> None:
         """A desktop notification for each session that just finished in the background."""
-        for title, text in attention.to_notify(self.last_states, w.sessions, stage):
-            notify_mac(title, text)
+        for title, text, pane in attention.to_notify(self.last_states, w.sessions, stage):
+            notify_mac(title, text, pane)  # clicking it opens that session
         self.last_states = {s.session_id: s.state for s in w.sessions}
 
     def _mark_seen(self, w: core.World) -> None:
