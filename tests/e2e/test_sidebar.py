@@ -733,6 +733,24 @@ def test_an_agent_that_finishes_while_the_sidebar_restarts_is_still_announced_on
     assert len(notifications()) == 1
 
 
+def test_the_sidebar_moves_a_pane_split_into_the_main_window_by_hand_to_its_own(
+    corral_app, agents, project, tmux, wait_for
+):
+    app = corral_app()
+    one = agents.start("one", cwd=project("a"))
+    wait_for(lambda: "one" in app.screen(), what="listed")
+    app.press("Space")
+    stage(wait_for, one.pane, "one on stage")
+    extra = tmux("split-window", "-d", "-t", one.pane, "-P", "-F", "#{pane_id}", "sleep 3600")
+
+    def main_window():
+        w = core.snapshot()
+        return [p.id for p in w.panes if p.window == w.sidebar.window]
+
+    wait_for(lambda: main_window() == [app.sidebar, one.pane], what="the extra pane moved out")
+    assert extra in tmux("list-panes", "-s", "-t", "corral", "-F", "#{pane_id}").split()  # not closed
+
+
 def test_shift_q_stops_corral_after_asking_and_agents_keep_running(
     corral_app, agents, project, tmux, wait_for
 ):

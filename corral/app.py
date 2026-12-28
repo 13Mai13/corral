@@ -615,6 +615,7 @@ class Sidebar(App):
             self.refresh_git(stale)
         self.ever_claude |= {s.pane_id for s in w.sessions}
         core.cleanup(w, self.ever_claude)
+        core.reconcile(w)
         if not w.stage or (w.stage.role == "placeholder" and w.sessions):
             core.refill(w)
             w = core.snapshot()

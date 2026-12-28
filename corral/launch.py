@@ -112,6 +112,26 @@ def _preflight() -> bool:
     return True
 
 
+def _restore_sidebar(session: str, settings: dict[str, str]) -> None:
+    """If the sidebar pane was closed by hand, put a new one back: on the left of the main
+    window (beside whatever is on stage), or in a new main window if that's gone too."""
+    roles = _tmux("list-panes", "-s", "-t", f"={session}", "-F", "#{@cc_role}").stdout.split()
+    if "sidebar" in roles:
+        return
+    env_args = [a for k, v in settings.items() for a in ("-e", f"{k}={v}")]
+    windows = _tmux("list-windows", "-t", f"={session}", "-F", "#{window_id} #{@cc_main}").stdout.split("\n")
+    main = next((w.split()[0] for w in windows if w.endswith(" 1")), None)
+    if main:
+        args = ["split-window", "-hbd", "-l", str(paths.SIDEBAR_WIDTH), "-t", main]
+    else:
+        args = ["new-window", "-d", "-n", "main", "-t", f"={session}:"]
+    pane = _tmux(*args, "-P", "-F", "#{pane_id}", *env_args, _exe("corral-sidebar")).stdout.strip()
+    if not main:
+        _tmux("set", "-w", "-t", pane, "@cc_main", "1")
+    _tmux("set", "-p", "-t", pane, "@cc_role", "sidebar")
+    _tmux("select-window", "-t", pane)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if "--demo" in argv:
@@ -179,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
         )  # fmt: skip
         _tmux("set", "-w", "-t", f"{session}:main", "@cc_main", "1")
         _tmux("set", "-p", "-t", f"{session}:main.{{top-left}}", "@cc_role", "sidebar")
+    else:
+        _restore_sidebar(session, settings)
     configure(session, ctl)
     if sys.stdin.isatty():  # only with someone to answer: asks once, the first time it matters
         from . import core
