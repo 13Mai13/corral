@@ -749,3 +749,20 @@ def test_the_sidebar_moves_a_pane_split_into_the_main_window_by_hand_to_its_own(
 
     wait_for(lambda: main_window() == [app.sidebar, one.pane], what="the extra pane moved out")
     assert extra in tmux("list-panes", "-s", "-t", "corral", "-F", "#{pane_id}").split()  # not closed
+
+
+def test_shift_q_stops_corral_after_asking_and_agents_keep_running(
+    corral_app, agents, project, tmux, wait_for
+):
+    app = corral_app()
+    agent = agents.start("keep me", cwd=project("a"))
+    wait_for(lambda: "keep me" in app.screen(), what="listed")
+    app.press("Q")
+    wait_for(lambda: "Stop corral?" in app.screen(), what="the question")
+    app.press("n")  # changed your mind
+    wait_for(lambda: "Stop corral?" not in app.screen(), what="the question gone")
+    app.press("Q", "y")
+    wait_for(
+        lambda: "corral" not in tmux("list-sessions", "-F", "#{session_name}").split(), what="corral closed"
+    )
+    assert agent.pane in tmux("list-panes", "-s", "-t", "claude", "-F", "#{pane_id}").split()

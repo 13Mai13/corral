@@ -16,7 +16,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import attention, config, core, friendly, github, gitstate, keys, paths, recover, store
+from . import attention, config, core, friendly, github, gitstate, keys, paths, recover, store, tmux
 from .cost import CostTracker
 from .gitstate import label
 from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key, tags
@@ -465,6 +465,7 @@ HELP = """\
  g          GitHub: reviews, comments
  r          rename
  x          close (asks)
+ Q          stop corral (agents keep running)
  /          find
  Esc        clear find
  ?          this help
@@ -1012,6 +1013,16 @@ class Sidebar(App):
 
     def do_kill(self) -> None:
         self.action_kill()
+
+    def do_quit(self) -> None:
+        """Stop corral (asks first). Agents keep running in a plain tmux session."""
+
+        def done(yes: bool | None) -> None:
+            if yes:  # from tmux, since stopping closes this sidebar too
+                tmux.run("run-shell", "-b", shlex.join(core.ctl_cmd("stop")))
+
+        text = f"Stop corral?\nAgents keep running in tmux session `{core.KEEP_SESSION}`.\n"
+        self.push_screen(Confirm(text, yes="stop", danger=False), done)
 
     def do_help(self) -> None:
         self.push_screen(Help())

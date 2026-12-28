@@ -1,5 +1,7 @@
 """corral's commands run as real processes against an isolated tmux server."""
 
+import os
+
 import pytest
 
 from corral import core
@@ -216,3 +218,29 @@ def test_running_corral_again_rebuilds_a_main_window_you_closed_by_hand(
     assert core.snapshot().sidebar.in_main
     command("corral-ctl", "goto", "1")
     assert core.snapshot().stage.id == two.pane
+
+
+def test_stop_closes_corral_and_leaves_every_agent_running(command, agents, project, tmux):
+    command("corral", "--no-attach")
+    one = agents.start("one", cwd=project("a"))
+    two = agents.start("two", cwd=project("b"))
+    command("corral-ctl", "goto", "1")  # one on stage, two in a hidden window
+    result = command("corral", "stop")
+    assert result.returncode == 0 and "tmux attach -t claude" in result.stdout
+    assert tmux("list-sessions", "-F", "#{session_name}").split() == ["claude"]
+    kept = tmux("list-panes", "-s", "-t", "claude", "-F", "#{pane_id}").split()
+    assert one.pane in kept and two.pane in kept
+    assert all(_alive(a.pid) for a in (one, two))
+
+
+def test_stop_without_corral_running_says_so(command):
+    result = command("corral", "stop")
+    assert result.returncode == 0 and "isn't running" in result.stdout
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False

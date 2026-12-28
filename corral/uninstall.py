@@ -5,11 +5,10 @@ Running Claude sessions are moved out of the corral tmux session into a plain on
 """
 
 import shutil
-import subprocess
 
 from . import core, launch, paths, plugin, tmux
 
-KEEP_SESSION = "claude"  # where running sessions go
+KEEP_SESSION = core.KEEP_SESSION  # where running sessions go
 
 
 def plan(world: core.World) -> dict:
@@ -47,15 +46,7 @@ def describe(p: dict, keep_plugin: bool, keep_state: bool) -> str:
 
 
 def run(p: dict, keep_plugin: bool, keep_state: bool) -> int:
-    if p["move"]:
-        created = not _has(KEEP_SESSION)
-        if created:
-            # A detached session to hold the agents; it starts with one throwaway window.
-            tmux.run("new-session", "-d", "-s", KEEP_SESSION)
-        for pane in p["move"]:
-            tmux.run("break-pane", "-d", "-s", pane, "-t", f"{KEEP_SESSION}:")
-        if created:
-            tmux.run("kill-window", "-t", f"{KEEP_SESSION}:^")  # the throwaway one
+    core.release(p["move"])
     for key in _keys():
         tmux.run("unbind", "-n", key)
     if p["session_exists"]:
@@ -70,10 +61,6 @@ def run(p: dict, keep_plugin: bool, keep_state: bool) -> int:
     if p["move"]:
         print(f"   Your running sessions are in tmux session `{KEEP_SESSION}`: tmux attach -t {KEEP_SESSION}")
     return 0
-
-
-def _has(session: str) -> bool:
-    return subprocess.run(["tmux", "has-session", "-t", f"={session}"], capture_output=True).returncode == 0
 
 
 USAGE = """usage: corral uninstall [--yes] [--keep-plugin] [--keep-state]

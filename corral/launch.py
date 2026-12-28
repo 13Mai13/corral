@@ -150,13 +150,24 @@ def main(argv: list[str] | None = None) -> int:
         from . import uninstall
 
         return uninstall.main(argv[1:])
+    if argv[:1] == ["stop"]:
+        from . import core
+
+        moved = core.stop()
+        if moved is None:
+            print("🐓 corral isn't running.")
+        else:
+            n = f"{moved} running session{'s' * (moved != 1)}"
+            print(f"🐓 corral stopped. {n} kept running: tmux attach -t {core.KEEP_SESSION}")
+            print("   Start corral again to bring them back in (if you let it move sessions in).")
+        return 0
     if argv[:1] == ["setup"]:
         from . import setup
 
         return setup.main(argv[1:])
     if any(a in ("-h", "--help") for a in argv):
         print(
-            "usage: corral [--no-attach]\n       corral --demo [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n       corral uninstall\n       corral setup\n\n"
+            "usage: corral [--no-attach]\n       corral --demo [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n       corral stop\n       corral uninstall\n       corral setup\n\n"
             "Open (or reattach to) the sidebar for your Claude Code sessions in tmux.\n"
             "`corral doctor` checks what corral needs and tells you how to fix what's missing."
         )

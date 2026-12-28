@@ -347,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         "recover-popup",
         "github-popup",
         "placeholder",
+        "stop",
     ):
         sub.add_parser(name)
     stp = sub.add_parser("status")
@@ -363,6 +364,9 @@ def main(argv: list[str] | None = None) -> int:
         return _github_popup()
     if args.cmd == "preview":
         return _preview(args.pane)
+    if args.cmd == "stop":
+        core.stop()
+        return 0
     if args.cmd == "status":
         return _short_status() if args.short else _status()
     if args.cmd == "dnd":
