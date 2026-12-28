@@ -406,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "zoom":
         core.zoom(w)
     elif args.cmd == "adopt":
-        n = core.adopt(w)
+        n = core.adopt(w, force=True)
         if n:
             core.refill(core.snapshot())
         print(f"adopted {n} pane(s)")

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -385,16 +386,46 @@ def stop() -> int | None:
     return len(world.sessions)
 
 
-def adopt(world: World) -> int:
-    """Pull Claude panes out of detached tmux sessions into corral, one hidden window each."""
-    if os.environ.get("CORRAL_NO_ADOPT"):
+def adoptable(world: World) -> list[Session]:
+    """Agents in tmux sessions nobody is attached to: ones you probably lost track of."""
+    return [s for s in world.outside if s.pane and not s.pane.attached]
+
+
+def adopt(world: World, force: bool = False) -> int:
+    """Pull agents out of detached tmux sessions into corral, one hidden window each. Only
+    once you've said yes (see offer_adoption), unless `force` (corral-ctl adopt)."""
+    if not force and (os.environ.get("CORRAL_NO_ADOPT") or world.ui.get("adopt") is not True):
         return 0
     n = 0
-    for s in world.outside:
-        if s.pane and not s.pane.attached:
-            tmux.run("break-pane", "-d", "-s", s.pane.id, "-t", f"{CC}:")
-            n += 1
+    for s in adoptable(world):
+        tmux.run("break-pane", "-d", "-s", s.pane.id, "-t", f"{CC}:")
+        n += 1
     return n
+
+
+def offer_adoption(ask: Callable[[str], str]) -> None:
+    """The first time corral finds agents in detached tmux sessions, list them and ask
+    before moving them in. The answer is kept: yes moves them in now and from then on."""
+    world = snapshot()
+    found = adoptable(world)
+    if world.ui.get("adopt") is not None or os.environ.get("CORRAL_NO_ADOPT") or not found:
+        return
+    home = os.path.expanduser("~")
+    listed = "\n".join(
+        f"  • {s.display_name}  (tmux session {s.pane.session}, {s.cwd.replace(home, '~', 1)})" for s in found
+    )
+    try:
+        answer = ask(
+            f"corral found {len(found)} Claude session(s) in tmux sessions nobody is attached to:\n"
+            f"{listed}\nMove them into corral, now and whenever it finds more? [Y/n] "
+        )
+    except (EOFError, KeyboardInterrupt):
+        return  # no answer: ask again next time
+    yes = answer.strip().lower() in ("", "y", "yes")
+    with store.update() as ui:
+        ui["adopt"] = yes
+    if yes:
+        adopt(snapshot())
 
 
 def cleanup(world: World, ever_claude: set[str]) -> None:
