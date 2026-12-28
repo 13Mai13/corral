@@ -290,7 +290,7 @@ Claude Code hooks.
 
 ### Releasing
 
-1. Set the new version in `pyproject.toml`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (a test keeps them equal), and describe it in `CHANGELOG.md` under `## [x.y.z]`.
+1. Set the new version in `pyproject.toml`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (a test keeps them equal), and run `uv run python scripts/changelog.py release x.y.z`: it moves the `Unreleased` entries and the files in [`changes/`](https://github.com/13Mai13/corral/tree/main/changes) into `## [x.y.z]` in `CHANGELOG.md` (`preview` shows it first).
 2. Merge that, then tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. The [Release workflow](https://github.com/13Mai13/corral/actions/workflows/release.yml) runs the tests, builds, installs that exact package on a clean machine and runs it, then **waits for a maintainer to approve** the `pypi` environment before uploading to PyPI, and creates the GitHub release.
 4. Once it's on PyPI, update the Homebrew formula: `uv run python scripts/update_formula.py`, then open a PR. The [Homebrew workflow](https://github.com/13Mai13/corral/actions/workflows/homebrew.yml) installs from it and runs corral.

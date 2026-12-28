@@ -70,8 +70,9 @@ Outside tools are replaced at the boundary, never inside corral:
   **What** and **Why** as short bullet points. The issue can hold the details.
 - Commit messages start with what kind of change it is: `feat:`, `fix:`, `docs:`, `test:`,
   `ci:`, `build:`.
-- Add a line to the `Unreleased` section of [`CHANGELOG.md`](CHANGELOG.md) when users would
-  notice the change, and update the README when a key or setting changes.
+- When users would notice the change, add a file to [`changes/`](changes/README.md), like
+  `attention-queue.added.md`, holding the changelog line. Don't edit `CHANGELOG.md`: separate
+  files mean pull requests never conflict over it. Update the README when a key or setting changes.
 - CI must pass: lint, then all three test layers on Ubuntu. macOS runs after merge and isn't
   required (GitHub often has no macOS machines free).
 - Pull requests from first-time contributors wait for a maintainer before CI runs.
