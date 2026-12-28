@@ -10,3 +10,12 @@ def test_every_readme_image_and_link_works_on_pypi():
     targets = re.findall(r"\]\(([^)\s]+)\)", README.read_text(encoding="utf-8"))
     relative = [t for t in targets if not t.startswith(("https://", "http://", "#", "mailto:"))]
     assert relative == [], f"use absolute GitHub URLs: {relative}"
+
+
+def test_every_action_you_can_rebind_is_listed():
+    from corral import keys
+
+    section = README.read_text(encoding="utf-8").split("### Your own keys")[1].split("\n## ")[0]
+    listed = set(re.findall(r"`([a-z_-]+)`", section))
+    missing = (set(keys.KEYMAP.values()) | set(keys.GLOBAL_KEYS.values())) - listed
+    assert not missing, f"add these to 'Your own keys' in the README: {sorted(missing)}"

@@ -19,6 +19,10 @@ LEGACY_STATE_DIR = Path.home() / ".local/state/cc-sidebar"  # before the rename 
 EVENTS_DIR = STATE_DIR / "events"
 LEGACY_EVENTS_DIR = LEGACY_STATE_DIR / "events"  # where a not-yet-updated plugin still writes
 UI_FILE = STATE_DIR / "ui.json"
+CONFIG_DIR = Path(
+    setting("CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "corral"
+)
+KEYS_FILE = CONFIG_DIR / "keys.toml"  # your own keys (see keys.load)
 
 # Settings that didn't parse: (name, value, what was used instead). `corral doctor` shows them.
 SETTING_ERRORS: list[tuple[str, str, str]] = []
