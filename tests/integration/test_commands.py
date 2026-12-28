@@ -187,3 +187,32 @@ def test_status_short_is_a_line_for_any_tmux_status_bar(command, agents, project
     assert command("corral-ctl", "status", "--short").stdout == "\n"  # nothing to say yet
     agents.type(asking, "/ask Bash")
     wait_for(lambda: command("corral-ctl", "status", "--short").stdout == "🔴1\n", what="one asking")
+
+
+def test_running_corral_again_brings_back_a_sidebar_you_closed_by_hand(
+    command, agents, project, tmux, wait_for
+):
+    command("corral", "--no-attach")
+    agent = agents.start("one", cwd=project("a"))
+    command("corral-ctl", "goto", "1")
+    tmux("kill-pane", "-t", core.snapshot().sidebar.id)  # closed by hand
+    assert core.snapshot().sidebar is None
+    command("corral", "--no-attach")
+    wait_for(lambda: core.snapshot().sidebar, what="a sidebar again")
+    w = core.snapshot()
+    assert w.stage and w.stage.id == agent.pane  # beside the session that was on stage
+
+
+def test_running_corral_again_rebuilds_a_main_window_you_closed_by_hand(
+    command, agents, project, tmux, wait_for
+):
+    command("corral", "--no-attach")
+    agents.start("one", cwd=project("a"))
+    two = agents.start("two", cwd=project("b"))
+    command("corral-ctl", "goto", "1")
+    tmux("kill-window", "-t", "corral:main")  # sidebar and stage gone; "two" still has its window
+    command("corral", "--no-attach")
+    wait_for(lambda: core.snapshot().sidebar, what="a sidebar again")
+    assert core.snapshot().sidebar.in_main
+    command("corral-ctl", "goto", "1")
+    assert core.snapshot().stage.id == two.pane
