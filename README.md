@@ -65,7 +65,7 @@ brew tap 13Mai13/corral https://github.com/13Mai13/corral
 brew install corral
 ```
 
-Either way, that puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
+Either way, that puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks. Reporting a bug? `corral doctor --report` prints versions, every check and session counts, ready to paste into an issue, with no session names, folders or transcripts, and your home folder and username removed.
 
 Install the Claude Code plugin. It's optional, but it's what makes "asking for
 permission" show up as 🔴:

@@ -141,3 +141,23 @@ def test_config_file_problems_are_warnings(tmp_path, monkeypatch):
     (tmp_path / "config.toml").write_text("[notifications]\nfinished = 1\n")
     check = doctor.check_config(FakeProbe(tmp_path))
     assert check.status == doctor.WARN and "notifications.finished should be true or false" in check.detail
+
+
+def test_a_report_never_shows_your_home_folder_or_username():
+    home, user = "/Users/jane.doe", "jane.doe"
+    text = doctor.sanitize(f"can't write to {home}/.local/state/corral; owner {user}", home, user)
+    assert text == "can't write to ~/.local/state/corral; owner <user>"
+
+
+def test_the_report_lists_versions_checks_and_counts_without_names():
+    checks = [
+        doctor.Check("tmux", doctor.OK, "3.4"),
+        doctor.Check("jq", doctor.FAIL, "missing", "brew install jq"),
+    ]
+    facts = {"corral": "0.3.0", "python": "3.12.1", "os": "macOS 15.2", "terminal": "ghostty"}
+    text = doctor.report(checks, facts, sessions={"working": 2, "idle": 1}, home="/Users/jd", user="jd")
+    assert text.startswith("<details><summary>corral doctor --report</summary>")
+    assert "| corral | 0.3.0 |" in text and "| terminal | ghostty |" in text
+    assert "| ✗ jq | missing | brew install jq |" in text and "| ✓ tmux | 3.4 |  |" in text
+    assert "sessions: 3 (working 2, idle 1)" in text
+    assert "jd" not in text.replace("<user>", "")
