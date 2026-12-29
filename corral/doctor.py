@@ -269,6 +269,20 @@ CHECKS = [
 ]  # fmt: skip
 
 
+def status_problems(checks: list[Check]) -> list[str]:
+    """What, among these checks, keeps the sidebar from knowing who asks permission. Only
+    known problems: a check that couldn't tell isn't one."""
+    out = []
+    for c in checks:
+        if c.name == "jq" and c.status == FAIL:
+            out.append("jq missing")
+        elif c.name == "plugin" and "isn't installed" in c.detail:
+            out.append("no plugin")
+        elif c.name == "plugin" and "not enabled" in c.detail:
+            out.append("plugin off")
+    return out
+
+
 def run_checks(p: Probe | None = None) -> list[Check]:
     p = p or Probe()
     out = []

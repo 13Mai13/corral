@@ -8,7 +8,7 @@ import subprocess
 import time
 from dataclasses import dataclass, field
 
-from . import paths
+from . import debug, paths
 from .tmux import Pane
 
 WORKING, PERMISSION, WAITING, IDLE = "working", "permission", "waiting", "idle"
@@ -32,6 +32,7 @@ class Session:
     last_active: float = 0.0  # seconds; latest of the session file and the transcript
     state_since: float = 0.0  # seconds; when the session entered its current state
     doing: str | None = None  # the tool step it's running, e.g. "Bash pytest -x"
+    reporting: bool = False  # its hooks have sent at least one event
     stuck: bool = False  # working, but nothing has moved for a while (see may_be_stuck)
     asking: str = ""
     asked_at: float = 0.0  # when that permission prompt came (its hook event's time)  # what a permission prompt asks, from the hook's message
@@ -110,15 +111,20 @@ def read_claude_sessions() -> list[Session]:
     for f in paths.SESSIONS_DIR.glob("*.json"):
         try:
             d = json.loads(f.read_text())
-        except (OSError, ValueError):
+        except (OSError, ValueError) as e:
+            debug.log("skip", file_name=f.name, why=f"unreadable: {e}")
             continue
         pid = d.get("pid")
-        if not isinstance(pid, int) or d.get("kind", "interactive") != "interactive" or not _alive(pid):
+        if not isinstance(pid, int) or d.get("kind", "interactive") != "interactive":
+            continue  # not an interactive session (or not a session file at all)
+        if not _alive(pid):
+            debug.log("skip", pid=pid, why="process gone")
             continue
         started_at = (d.get("startedAt") or 0) / 1000
         if started_at:
             starts = process_starts() if starts is None else starts  # one ps call, only if needed
             if starts.get(pid, 0) > started_at + REUSE_SLACK:
+                debug.log("skip", pid=pid, why="pid reused")
                 continue  # that pid is someone else's now
         out.append(
             Session(
