@@ -9,8 +9,10 @@ import subprocess
 import time
 from dataclasses import dataclass
 
+from . import paths
+
 DEFAULT_BRANCHES = {"main", "master"}
-CACHE_SECONDS = 10.0
+CACHE_SECONDS = paths.number_setting("GIT_CACHE", "10")  # how long a folder's git state is reused
 
 
 @dataclass(frozen=True)
