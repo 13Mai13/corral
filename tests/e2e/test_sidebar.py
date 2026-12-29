@@ -772,6 +772,7 @@ def test_with_fifty_sessions_the_sidebar_still_answers_keys_quickly(corral_app, 
     app = corral_app()
     many(50)
     wait_for(lambda: "session 0" in app.screen(), timeout=15, what="the list")
+    time.sleep(1.2)  # a look after the last session file was written, so all 50 are listed
     start = time.time()
     app.press("/")
     tmux_type(app, "session 49")
