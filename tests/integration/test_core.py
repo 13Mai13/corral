@@ -489,3 +489,12 @@ def test_a_look_taken_before_a_session_left_corral_never_pulls_it_back(corral, a
     core.goto(stale, agent.pane)
     kept = tmux("list-panes", "-s", "-t", "claude", "-F", "#{pane_id}").split()
     assert kept == [agent.pane]
+
+
+def test_filling_the_stage_from_an_old_look_picks_a_session_still_in_corral(corral, agents, project, tmux):
+    staying = agents.start("staying", cwd=project("a"))
+    leaving = agents.start("leaving", cwd=project("b"))  # the most recent: refill's first choice
+    stale = core.snapshot()
+    core.release([leaving.pane])
+    core.refill(stale)
+    assert core.snapshot().stage.id == staying.pane
