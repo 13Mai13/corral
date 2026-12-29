@@ -598,7 +598,7 @@ class Sidebar(App):
         self.tick()
         if offer and not w.sessions:
             self._offer_restore(offer)
-        self.set_interval(1.0, self.tick)
+        self.set_interval(paths.TICK, self.tick)
         self.set_interval(10.0, self.refresh_cost)
         self.refresh_cost()
         if github.available():

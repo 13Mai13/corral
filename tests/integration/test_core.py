@@ -477,3 +477,24 @@ def test_with_corral_debug_pane_moves_and_skipped_sessions_are_logged(corral, ag
     assert not any(
         e["what"] == "tmux" and e["args"][0] == "list-panes" for e in entries
     )  # no once-a-second noise
+
+
+def test_a_look_taken_before_a_session_left_corral_never_pulls_it_back(corral, agents, project, tmux):
+    """The sidebar's look can be from before corral stop / uninstall moved an agent out; acting
+    on it must not drag the agent back in (it would then be closed with corral)."""
+    agent = agents.start("leaving", cwd=project("a"))
+    stale = core.snapshot()  # the sidebar's look, before the move
+    core.release([agent.pane])  # what stop / uninstall do
+    core.refill(stale)
+    core.goto(stale, agent.pane)
+    kept = tmux("list-panes", "-s", "-t", "claude", "-F", "#{pane_id}").split()
+    assert kept == [agent.pane]
+
+
+def test_filling_the_stage_from_an_old_look_picks_a_session_still_in_corral(corral, agents, project, tmux):
+    staying = agents.start("staying", cwd=project("a"))
+    leaving = agents.start("leaving", cwd=project("b"))  # the most recent: refill's first choice
+    stale = core.snapshot()
+    core.release([leaving.pane])
+    core.refill(stale)
+    assert core.snapshot().stage.id == staying.pane

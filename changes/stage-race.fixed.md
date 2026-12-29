@@ -1,0 +1,1 @@
+**A switch made at the same moment as the sidebar's look is no longer undone:** pressing `Alt+N` or `Alt+Tab` (or clicking a notification) just as the sidebar was filling the stage could swap the placeholder back over the session you opened. Pane moves now happen one at a time across corral's processes, each on what's there right then.

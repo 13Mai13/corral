@@ -2,6 +2,8 @@
 every Claude session parked in its own hidden window until it is swapped onto the stage.
 """
 
+import fcntl
+import functools
 import json
 import math
 import os
@@ -9,8 +11,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -93,6 +97,51 @@ def snapshot() -> World:
     return World(panes=panes, sessions=inside, outside=outside, ui=ui)
 
 
+# ---- one pane move at a time --------------------------------------------------------
+#
+# The sidebar and corral-ctl (Alt keys, notification clicks) move panes from different
+# processes. Each decides from a look at tmux; if another moved something meanwhile, acting on
+# that look undoes it (e.g. the sidebar filling a stage you just switched). So every pane move
+# holds one lock, shared by all corral processes, and looks again first.
+
+_held = threading.local()
+
+
+@contextmanager
+def pane_lock() -> Iterator[None]:
+    """Hold the pane-move lock (re-entrant within a thread)."""
+    if getattr(_held, "depth", 0):
+        _held.depth += 1
+        try:
+            yield
+        finally:
+            _held.depth -= 1
+        return
+    paths.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(paths.STATE_DIR / "panes.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        _held.depth = 1
+        try:
+            yield
+        finally:
+            _held.depth = 0
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
+def moves_panes(fn: Callable) -> Callable:
+    """For operations that move panes: under the lock, on the panes as they are now."""
+
+    @functools.wraps(fn)
+    def wrapper(world: World, *args, **kwargs):
+        with pane_lock():
+            world.panes = tmux.list_panes()
+            here = {p.id for p in world.panes if p.session == CC}
+            world.sessions = [s for s in world.sessions if s.pane_id in here]  # gone since the look
+            return fn(world, *args, **kwargs)
+
+    return wrapper
+
+
 # ---- moving panes -------------------------------------------------------------------
 
 
@@ -113,6 +162,7 @@ def _window_width(pane_id: str) -> int:
     return int(out) if out.isdigit() else 0
 
 
+@moves_panes
 def resize_sidebar(world: World, step: int) -> None:
     """Widen (step > 0) or narrow the sidebar, and remember the width."""
     sb = world.sidebar
@@ -125,10 +175,11 @@ def resize_sidebar(world: World, step: int) -> None:
     _fit_sidebar(sb.id, width)
 
 
+@moves_panes
 def goto(world: World, pane_id: str, focus: bool = True) -> None:
     sb, st = world.sidebar, world.stage
-    if not sb:
-        return
+    if not sb or pane_id not in {p.id for p in world.panes if p.session == CC}:
+        return  # (a pane that has left corral, e.g. moved out by corral stop, stays where it is)
     zoomed = is_zoomed(sb.window)
     if st and st.id == pane_id:
         pass
@@ -149,6 +200,7 @@ def goto(world: World, pane_id: str, focus: bool = True) -> None:
     set_stage_title(s.display_name if s else "")
 
 
+@moves_panes
 def keep_sidebar_width(world: World) -> None:
     """Put the sidebar back to its width if a terminal resize changed it (a terminal that
     attaches at another size, or starts tiny and grows). If the window kept its size, you
@@ -220,11 +272,13 @@ def set_note(session_id: str, note: str) -> None:
             notes.pop(session_id, None)
 
 
+@moves_panes
 def goto_index(world: World, n: int) -> None:
     if 1 <= n <= len(world.sessions):
         goto(world, world.sessions[n - 1].pane_id)
 
 
+@moves_panes
 def back(world: World) -> None:
     prev = world.ui.get("previous")
     if prev and world.by_pane(prev):
@@ -236,6 +290,7 @@ def _stage_index(world: World) -> int:
     return next((i for i, s in enumerate(world.sessions) if st and s.pane_id == st.id), -1)
 
 
+@moves_panes
 def next_waiting(world: World, step: int = 1) -> None:
     """Go through the attention queue: whoever has waited longest first (step=1), or back
     (step=-1). From a session that isn't in the queue, start at its first (or last)."""
@@ -249,6 +304,7 @@ def next_waiting(world: World, step: int = 1) -> None:
     goto(world, queue[(here + step) % len(queue)].pane_id)  # alone in the queue: stays put
 
 
+@moves_panes
 def cycle(world: World, step: int) -> None:
     """Put the next (step=1) or previous (step=-1) session on the stage, wrapping."""
     order = world.sessions
@@ -260,6 +316,7 @@ def cycle(world: World, step: int) -> None:
     goto(world, order[(cur + step) % len(order)].pane_id)
 
 
+@moves_panes
 def focus_stage(world: World) -> None:
     st = world.stage
     if st:
@@ -271,6 +328,7 @@ def is_zoomed(window: str) -> bool:
     return tmux.run("display-message", "-p", "-t", window, "#{window_zoomed_flag}").strip() == "1"
 
 
+@moves_panes
 def zoom(world: World, on: bool | None = None) -> None:
     """Full screen for the stage (the sidebar hides), or back. `on=None` toggles."""
     sb, st = world.sidebar, world.stage
@@ -284,6 +342,7 @@ def zoom(world: World, on: bool | None = None) -> None:
         tmux.run("resize-pane", "-Z", "-t", st.id)
 
 
+@moves_panes
 def focus_sidebar(world: World) -> None:
     sb = world.sidebar
     if sb:
@@ -293,6 +352,7 @@ def focus_sidebar(world: World) -> None:
         tmux.run("select-pane", "-t", sb.id)
 
 
+@moves_panes
 def toggle_focus(world: World, active: str = "") -> None:
     """Sidebar ⇄ stage: from the sidebar go to the stage, from anywhere else to the sidebar."""
     active = active or tmux.run("display-message", "-p", "#{pane_id}").strip()
@@ -330,6 +390,7 @@ def open_popup(title: str, *ctl_args: str) -> None:
     )
 
 
+@moves_panes
 def refill(world: World) -> None:
     """Put something on an empty stage: the newest waiting session, else the most
     recently active one, else the placeholder. Focus stays where tmux left it."""
@@ -363,13 +424,14 @@ def release(panes: list[str]) -> None:
     keep running. Starting corral again can move them back in (see adopt)."""
     if not panes:
         return
-    created = not _has_session(KEEP_SESSION)
-    if created:  # a detached session to hold them; it starts with one throwaway window
-        tmux.run("new-session", "-d", "-s", KEEP_SESSION)
-    for pane in panes:
-        tmux.run("break-pane", "-d", "-s", pane, "-t", f"{KEEP_SESSION}:")
-    if created:
-        tmux.run("kill-window", "-t", f"{KEEP_SESSION}:^")
+    with pane_lock():  # the sidebar mustn't swap them around meanwhile
+        created = not _has_session(KEEP_SESSION)
+        if created:  # a detached session to hold them; it starts with one throwaway window
+            tmux.run("new-session", "-d", "-s", KEEP_SESSION)
+        for pane in panes:
+            tmux.run("break-pane", "-d", "-s", pane, "-t", f"{KEEP_SESSION}:")
+        if created:
+            tmux.run("kill-window", "-t", f"{KEEP_SESSION}:^")
 
 
 def _has_session(name: str) -> bool:
@@ -381,9 +443,10 @@ def stop() -> int | None:
     moved, or None if corral isn't running."""
     if not _has_session(CC):
         return None
-    world = snapshot()
-    release([s.pane_id for s in world.sessions])
-    tmux.run("kill-session", "-t", f"={CC}")
+    with pane_lock():
+        world = snapshot()
+        release([s.pane_id for s in world.sessions])
+        tmux.run("kill-session", "-t", f"={CC}")
     return len(world.sessions)
 
 
@@ -392,6 +455,7 @@ def adoptable(world: World) -> list[Session]:
     return [s for s in world.outside if s.pane and not s.pane.attached]
 
 
+@moves_panes
 def adopt(world: World, force: bool = False) -> int:
     """Pull agents out of detached tmux sessions into corral, one hidden window each. Only
     once you've said yes (see offer_adoption), unless `force` (corral-ctl adopt)."""
@@ -429,6 +493,7 @@ def offer_adoption(ask: Callable[[str], str]) -> None:
         adopt(snapshot())
 
 
+@moves_panes
 def cleanup(world: World, ever_claude: set[str]) -> None:
     """Close panes in corral whose Claude exited and left a bare shell behind, and
     extra placeholders."""
@@ -450,6 +515,7 @@ def cleanup(world: World, ever_claude: set[str]) -> None:
         _fit_sidebar(sb.id)  # (in full screen the hidden sidebar reports 1 column: leave it)
 
 
+@moves_panes
 def reconcile(world: World) -> None:
     """Undo hand-made changes that would confuse corral: the main window holds the sidebar
     and the stage only, so any other pane there (split off by hand) gets its own window.
