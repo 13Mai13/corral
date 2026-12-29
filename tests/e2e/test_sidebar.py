@@ -855,3 +855,27 @@ def test_a_working_session_whose_hooks_dont_report_is_flagged_in_the_header(
 def test_without_the_plugin_the_header_says_status_is_limited(corral_app, claude_without_plugin, wait_for):
     app = corral_app()
     wait_for(lambda: "⚠ no 'asks' status: no plugin" in app.screen(), what="the warning")
+
+
+def test_toagent_comments_show_on_the_row_and_a_sends_them_to_that_agent(
+    corral_app, agents, project, tmux, wait_for
+):
+    import subprocess
+
+    shop = project("shop")
+    subprocess.run(["git", "-C", str(shop), "init", "-q", "-b", "main"], check=True)
+    (shop / "store.py").write_text("# TOAGENT: use a dataclass here\ndef load(path):\n    return {}\n")
+    app = corral_app()
+    agent = agents.start("api", cwd=shop)
+    wait_for(lambda: "💬 1" in row_of(app, "api"), what="the comment counted on the row")
+    assert (paths.STATE_DIR / "review-marker").read_text() == "TOAGENT:\n"  # for the commit guards
+    app.press("a")
+    wait_for(lambda: "Send 1 comment to “api”?" in app.screen(), what="the question, first")
+    assert "store.py:1" in app.screen() and "use a dataclass here" in app.screen()  # what will be sent
+    app.press("y")
+
+    def asked():  # what the agent was given, from its transcript (its screen moves on)
+        return "".join(f.read_text() for f in paths.PROJECTS_DIR.glob(f"*/{agent.session_id}.jsonl"))
+
+    wait_for(lambda: "Review comments on your changes (1)" in asked(), what="the agent to get them")
+    assert "store.py:1: use a dataclass here" in asked() and "never be committed" in asked()

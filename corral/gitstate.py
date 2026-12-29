@@ -4,6 +4,7 @@ Asked of git at most every few seconds per folder (sessions in one folder share 
 the sidebar redraws every second.
 """
 
+import os
 import re
 import subprocess
 import time
@@ -72,3 +73,42 @@ def git_state(cwd: str, now: float | None = None) -> GitState | None:
         state = None
     _cache[cwd] = (now, state)
     return state
+
+
+def _git(cwd: str, *args: str) -> str | None:
+    try:
+        res = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return res.stdout if res.returncode == 0 else None
+
+
+def repo_root(cwd: str) -> str | None:
+    out = _git(cwd, "rev-parse", "--show-toplevel")
+    return out.strip() if out else None
+
+
+def _branch_base(root: str) -> str | None:
+    """Where this branch left the default branch (None on the default branch itself)."""
+    head = (_git(root, "rev-parse", "HEAD") or "").strip()
+    default = (_git(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD") or "").strip()
+    for candidate in filter(None, (default, "main", "master")):
+        if _git(root, "rev-parse", "--verify", "-q", candidate) is None:
+            continue
+        base = (_git(root, "merge-base", "HEAD", candidate) or "").strip()
+        return base if base and base != head else None
+    return None
+
+
+def changed_files(cwd: str) -> list[str]:
+    """The files a session has changed, relative to its repo's root: what its branch changed
+    since it left the default branch, plus uncommitted edits and new files. Not a repo: none."""
+    root = repo_root(cwd)
+    if not root:
+        return []
+    names: set[str] = set()
+    if base := _branch_base(root):
+        names.update((_git(root, "diff", "--name-only", base, "HEAD") or "").splitlines())
+    names.update((_git(root, "diff", "--name-only", "HEAD") or "").splitlines())
+    names.update((_git(root, "ls-files", "--others", "--exclude-standard") or "").splitlines())
+    return sorted(n for n in names if n and os.path.isfile(os.path.join(root, n)))

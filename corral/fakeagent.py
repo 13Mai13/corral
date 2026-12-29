@@ -181,6 +181,7 @@ class FakeAgent:
             return
         self.status = "busy"
         self.register()
+        self.append({"type": "user", "message": {"role": "user", "content": line}})  # as Claude records it
         self.event("UserPromptSubmit")  # the first thing the hooks report, as Claude's do
         if line.startswith("/ask"):
             self.asking = True

@@ -61,3 +61,12 @@ def test_when_an_agent_counts_as_maybe_stuck(tmp_path):
     assert c.agents.stuck_after == 10 and c.problems == [
         "agents.stuck_after should be minutes (0 turns it off)"
     ]
+
+
+def test_the_review_marker_is_yours_to_choose(tmp_path):
+    assert config.load(tmp_path / "none.toml").review.marker == "TOAGENT:"
+    assert load(tmp_path, '[review]\nmarker = "@claude:"\n').review.marker == "@claude:"
+    c = load(tmp_path, '[review]\nmarker = ""\n')
+    assert c.review.marker == "TOAGENT:" and c.problems == [
+        'review.marker should be some text, like "TOAGENT:"'
+    ]

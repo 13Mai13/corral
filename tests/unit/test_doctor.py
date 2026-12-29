@@ -177,3 +177,18 @@ def test_what_limits_the_sidebar_status_from_the_checks():
     ) == ["plugin off"]
     unsure = C("plugin", doctor.WARN, "couldn't list Claude Code plugins")  # not a known problem
     assert doctor.status_problems([unsure, C("jq", doctor.OK, "installed")]) == []
+
+
+def test_doctor_says_where_review_comments_are_guarded_and_where_not(tmp_path, monkeypatch):
+    from corral import store
+
+    monkeypatch.setattr(store, "load", lambda: {"guarded": {}})
+    assert doctor.check_review(FakeProbe(tmp_path)).status == doctor.OK
+    monkeypatch.setattr(store, "load", lambda: {"guarded": {
+        f"{tmp_path}/shop": "installed",
+        f"{tmp_path}/web": "not installed: this repo's hooks are in .husky (core.hooksPath)",
+    }})  # fmt: skip
+    check = doctor.check_review(FakeProbe(tmp_path))
+    assert check.status == doctor.WARN
+    assert "~/web" in check.detail and ".husky" in check.detail and "~/shop" not in check.detail
+    assert "pre-commit" in check.fix
