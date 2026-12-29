@@ -73,6 +73,7 @@ def snapshot() -> World:
         seen = ui["seen"].get(s.session_id, math.inf)  # first sighting counts as seen
         event = read_event(s.session_id)
         s.state = derive_state(s.status, s.status_updated_at, event, seen)
+        s.reporting = event is not None
         if s.state == WORKING:  # since it started; its transcript keeps moving while it works
             s.state_since = s.status_updated_at
             s.doing = activity(event)

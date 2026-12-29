@@ -65,7 +65,7 @@ brew tap 13Mai13/corral https://github.com/13Mai13/corral
 brew install corral
 ```
 
-Either way, that puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks.
+Either way, that puts `corral` on your PATH. The first time you run `corral`, a short setup checks what it needs, offers to install what's missing (it asks before changing anything) and shows the keys. Run it again any time with `corral setup`; `corral doctor` only checks. Reporting a bug? `corral doctor --report` prints versions, every check and session counts, ready to paste into an issue, with no session names, folders or transcripts, and your home folder and username removed.
 
 Install the Claude Code plugin. It's optional, but it's what makes "asking for
 permission" show up as 🔴:
@@ -250,6 +250,7 @@ Set these as environment variables before running `corral`:
 | `CORRAL_WIDTH` | `34` | sidebar width in columns |
 | `CORRAL_SESSION` | `corral` | tmux session name |
 | `CORRAL_STATE` | `~/.local/state/corral` | where events and sidebar state live |
+| `CORRAL_DEBUG` | unset | set to `1` to log every tmux command corral runs and every session file it skips (and why) to `debug.jsonl` in the state folder. Local only; capped at 5 MB |
 | `CORRAL_NO_ADOPT` | unset | set to never move in agents from detached tmux sessions, and never ask |
 | `CORRAL_GH_POLL` | `900` | seconds between GitHub checks (`0` turns them off; also off without `gh`) |
 | `CORRAL_GH_REPOS` | unset | only these repos, comma-separated, wildcards allowed (e.g. `me/corral,my-org/*`) |

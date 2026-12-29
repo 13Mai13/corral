@@ -135,3 +135,25 @@ def test_the_same_finish_never_notifies_twice():
     announced = {}
     assert len(to_notify({"api": "working"}, [done], None, announced=announced)) == 1
     assert to_notify({"api": "working"}, [done], None, announced=announced) == []
+
+
+def test_the_degraded_status_line_says_what_and_where_to_look():
+    from corral.attention import degraded_line
+
+    assert degraded_line([], silent=0) == ""
+    assert degraded_line(["jq missing"], silent=0) == "⚠ no 'asks' status: jq missing\n  run corral doctor"
+    assert degraded_line([], silent=2) == "⚠ 2 not reporting status\n  run corral doctor"
+    assert degraded_line(["no plugin"], silent=3).startswith("⚠ no 'asks' status: no plugin")
+    for line in degraded_line(["plugin off"], 0).splitlines() + degraded_line([], 12).splitlines():
+        assert len(line) <= 32  # fits the sidebar
+
+
+def test_a_session_working_for_a_while_without_a_single_hook_event_is_not_reporting():
+    from corral.attention import not_reporting
+
+    quiet, fine, fresh = s("quiet", "working"), s("fine", "working"), s("fresh", "working")
+    quiet.reporting, fine.reporting, fresh.reporting = False, True, False
+    quiet.state_since, fine.state_since, fresh.state_since = 90.0, 90.0, 99.0
+    idle = s("idle", "idle")
+    idle.reporting = False  # a session nobody has typed into yet has no events either: fine
+    assert [x.display_name for x in not_reporting([quiet, fine, fresh, idle], now=100.0)] == ["quiet"]

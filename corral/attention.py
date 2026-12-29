@@ -83,3 +83,24 @@ def short_status(sessions) -> str:
         elif s.state == WORKING:
             counts["🟢"] += 1
     return " ".join(f"{icon}{n}" for icon, n in counts.items() if n)
+
+
+def degraded_line(problems: list[str], silent: int) -> str:
+    """One header line when the status can't be trusted: a known setup problem first, else
+    how many working sessions aren't reporting (started before the plugin, or hooks broken)."""
+    if problems:
+        return f"⚠ no 'asks' status: {problems[0]}\n  run corral doctor"
+    if silent:
+        return f"⚠ {silent} not reporting status\n  run corral doctor"
+    return ""
+
+
+SILENT_AFTER = 5  # seconds working without any hook event before it counts
+
+
+def not_reporting(sessions, now: float) -> list:
+    """Sessions working for a while that never sent a hook event: their hooks aren't
+    running, so corral can't see them ask permission."""
+    return [
+        s for s in sessions if s.state == WORKING and not s.reporting and now - s.state_since >= SILENT_AFTER
+    ]
