@@ -338,7 +338,7 @@ def _pr(repo: str, number: str) -> int:
     if got is None:
         print(f"\r\033[K  couldn't get {repo}#{number} (is gh logged in, and can it see that repo?)")
         return 1
-    text = pr.overview(repo, number, *got)
+    text = pr.overview(repo, number, got.title, got.files) + "\n\n" + pr.conversation(got.messages)
     pager = shutil.which("less")
     if sys.stdout.isatty() and pager:
         subprocess.run([pager, "-R", "-S", "-+F"], input=text, text=True)

@@ -75,14 +75,59 @@ def overview(repo: str, number: str, title: str, files: list[ChangedFile]) -> st
     return "\n".join(lines)
 
 
-def fetch(repo: str, number: str) -> tuple[str, list[ChangedFile]] | None:
-    """(title, changed files) from GitHub through `gh`, or None if it can't be had."""
+# ---- the conversation: people, not bots ------------------------------------------------
+
+BOTS = {"github-actions", "dependabot", "renovate", "codecov", "coderabbitai", "sonarcloud", "vercel",
+        "netlify", "changeset-bot", "mergify", "copilot", "gemini-code-assist", "sourcery-ai"}  # fmt: skip
+REVIEW_WORDS = {"APPROVED": "approved", "CHANGES_REQUESTED": "changes requested", "COMMENTED": "commented"}
+
+
+@dataclass
+class Message:
+    author: str
+    body: str
+    at: str  # ISO time
+    review: str = ""  # a review's state (APPROVED…); "" for a plain comment
+
+
+def is_bot(login: str) -> bool:
+    return login.endswith("[bot]") or login.lower() in BOTS
+
+
+def conversation(messages: list[Message]) -> str:
+    """The people's messages, oldest first; the bots' only counted (CI, coverage, previews…)."""
+    said = [
+        m for m in messages if m.body.strip() or m.review not in ("", "COMMENTED")
+    ]  # (inline-only reviews)
+    people = sorted((m for m in said if not is_bot(m.author)), key=lambda m: m.at)
+    bots = sum(1 for m in said if is_bot(m.author))
+    if not people and not bots:
+        return "── conversation: none yet " + "─" * 24
+    head = f"── conversation: {len(people)} from people · {bots} from bots, hidden "
+    lines = [head + "─" * max(56 - len(head), 3)]
+    for m in people:
+        state = f" · {REVIEW_WORDS.get(m.review, m.review.lower())}" if m.review else ""
+        lines += ["", f"  {m.author}{state}"]
+        lines += [f"    {line}" for line in m.body.strip().splitlines()]
+    return "\n".join(lines)
+
+
+@dataclass
+class PullRequest:
+    title: str
+    files: list[ChangedFile]
+    messages: list[Message]
+
+
+def fetch(repo: str, number: str) -> PullRequest | None:
+    """The PR's title, changed files and conversation from GitHub through `gh` (one call), or
+    None if it can't be had."""
     import json
     import subprocess
 
     try:
         res = subprocess.run(
-            ["gh", "pr", "view", number, "-R", repo, "--json", "title,files"],
+            ["gh", "pr", "view", number, "-R", repo, "--json", "title,files,comments,reviews"],
             capture_output=True, text=True, timeout=30,
         )  # fmt: skip
         data = json.loads(res.stdout) if res.returncode == 0 else None
@@ -94,4 +139,16 @@ def fetch(repo: str, number: str) -> tuple[str, list[ChangedFile]] | None:
         ChangedFile(f.get("path", ""), int(f.get("additions") or 0), int(f.get("deletions") or 0))
         for f in data.get("files") or []
     ]
-    return data.get("title", ""), files
+    messages = [
+        Message((c.get("author") or {}).get("login", ""), c.get("body") or "", c.get("createdAt") or "")
+        for c in data.get("comments") or []
+    ] + [
+        Message(
+            (r.get("author") or {}).get("login", ""),
+            r.get("body") or "",
+            r.get("submittedAt") or "",
+            review=r.get("state") or "COMMENTED",
+        )  # fmt: skip
+        for r in data.get("reviews") or []
+    ]
+    return PullRequest(data.get("title", ""), files, messages)
