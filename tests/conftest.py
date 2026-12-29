@@ -480,6 +480,7 @@ case "$1 $2" in
   "api notifications"*) cat {data} ;;
   "pr view") f="$(dirname {data})/pr-$3.json"; [ -f "$f" ] && cat "$f" || {{ echo "no pull requests found" >&2; exit 1; }} ;;
   "pr diff") f="$(dirname {data})/pr-$3.diff"; [ -f "$f" ] && cat "$f" || exit 1 ;;
+  "search prs") cat "$(dirname {data})/mine.json" ;;
   *) exit 1 ;;
 esac
 """
@@ -490,12 +491,14 @@ def fake_gh(tmp_path):
     """A fake `gh`: logged in, and `gh api notifications` returns the given notifications.
     Returns the environment to start corral with (fake gh first on PATH, GitHub checks on)."""
 
-    def make(notifications: list[dict], prs: dict | None = None) -> dict:
-        """`prs`: number → what `gh pr view <number> --json …` answers."""
+    def make(notifications: list[dict], prs: dict | None = None, mine: list | None = None) -> dict:
+        """`prs`: number → what `gh pr view <number> --json …` answers. `mine`: what
+        `gh search prs --author=@me` answers."""
         bin_dir = tmp_path / "gh-bin"
         bin_dir.mkdir(exist_ok=True)
         data = tmp_path / "notifications.json"
         data.write_text(json.dumps(notifications))
+        (tmp_path / "mine.json").write_text(json.dumps(mine or []))
         for number, answer in (prs or {}).items():
             (tmp_path / f"pr-{number}.json").write_text(json.dumps(answer))
             (tmp_path / f"pr-{number}.diff").write_text(answer.get("_diff", ""))

@@ -355,3 +355,18 @@ def test_ctrl_e_in_the_github_list_asks_the_agent_for_an_overview(command, fake_
            "FAKE_FZF_PICK": "1", "FAKE_FZF_KEY": "ctrl-e", "CORRAL_AGENT_CMD": str(agent)}  # fmt: skip
     out = command("corral-ctl", "github-popup", env=env, input="\n").stdout
     assert "It caches carts." in out
+
+
+def test_my_prs_lists_yours_saying_what_needs_doing(command, fake_gh, tmp_path):
+    mine = [{"repository": {"nameWithOwner": "me/shop"}, "number": 12, "title": "Faster checkout",
+             "url": "https://github.com/me/shop/pull/12", "isDraft": False},
+            {"repository": {"nameWithOwner": "me/web"}, "number": 3, "title": "New header",
+             "url": "https://github.com/me/web/pull/3", "isDraft": False}]  # fmt: skip
+    prs = {"12": {"statusCheckRollup": [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}],
+                  "reviewDecision": "", "mergeable": "MERGEABLE"},
+           "3": {"statusCheckRollup": [], "reviewDecision": "APPROVED", "mergeable": "MERGEABLE"}}  # fmt: skip
+    offered = tmp_path / "offered.log"
+    env = {**fake_gh([], prs=prs, mine=mine), "FAKE_FZF_PICK": "0", "FAKE_FZF_LOG": str(offered)}
+    assert command("corral-ctl", "my-prs-popup", env=env, input="\n").returncode == 0
+    rows = [line.split("\t", 1)[1] for line in offered.read_text().splitlines()]
+    assert rows == ["❌ CI failing · me/shop#12 Faster checkout", "✅ approved · me/web#3 New header"]

@@ -169,6 +169,45 @@ def _recover_popup() -> int:
     return 0
 
 
+def _my_prs_popup() -> int:
+    """Your open PRs, what needs doing first. Enter opens one in the browser."""
+    from . import mine
+
+    print("checking GitHub…", end="\r", flush=True)
+    prs = mine.fetch()
+    print("\r\033[K", end="", flush=True)
+    if prs is None:
+        print("\n  Couldn't ask GitHub (is gh installed and logged in?).")
+        time.sleep(3)
+        return 1
+    if not prs:
+        print("\n  🐓 You have no open pull requests.")
+        time.sleep(2)
+        return 0
+    rows = [(p.url, mine.row(p)) for p in prs]
+    fzf = shutil.which("fzf")
+    url = ""
+    if fzf:
+        res = subprocess.run(
+            [fzf, "--prompt", "my PRs> ", "--height", "100%", "--no-sort", "--delimiter", "\t",
+             "--with-nth", "2..", "--header", "Enter: open in browser · Esc: close"],
+            input="\n".join(f"{u}\t{label}" for u, label in rows), stdout=subprocess.PIPE, text=True,
+        )  # fmt: skip
+        url = res.stdout.strip().split("\t", 1)[0] if res.returncode == 0 else ""
+    else:
+        for n, (_, label) in enumerate(rows, 1):
+            print(f"{n:>3}  {label}")
+        try:
+            pick = input("\nNumber to open (Enter to close): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            pick = ""
+        if pick.isdigit() and 0 < int(pick) <= len(rows):
+            url = rows[int(pick) - 1][0]
+    if url:
+        github.open_in_browser(url)
+    return 0
+
+
 def _github_popup() -> int:
     """What needs you on GitHub. Enter opens it in the browser; Ctrl-S starts a Claude
     session on it in your local clone of the repo."""
@@ -395,6 +434,7 @@ def main(argv: list[str] | None = None) -> int:
         "github-popup",
         "placeholder",
         "stop",
+        "my-prs-popup",
     ):
         sub.add_parser(name)
     stp = sub.add_parser("status")
@@ -407,6 +447,8 @@ def main(argv: list[str] | None = None) -> int:
         return _new_popup()
     if args.cmd == "recover-popup":
         return _recover_popup()
+    if args.cmd == "my-prs-popup":
+        return _my_prs_popup()
     if args.cmd == "github-popup":
         return _github_popup()
     if args.cmd == "preview":

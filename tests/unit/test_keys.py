@@ -16,8 +16,8 @@ def test_no_file_means_the_default_keys(tmp_path):
 
 
 def test_a_new_key_replaces_the_action_s_keys_and_the_rest_stay(tmp_path):
-    custom = keys.load(write(tmp_path, '[sidebar]\npin = "p"\nkill = ["X", "delete"]\n'))
-    assert custom.sidebar["p"] == "pin" and "s" not in custom.sidebar
+    custom = keys.load(write(tmp_path, '[sidebar]\npin = "w"\nkill = ["X", "delete"]\n'))
+    assert custom.sidebar["w"] == "pin" and "s" not in custom.sidebar
     assert custom.sidebar["X"] == "kill" and custom.sidebar["delete"] == "kill" and "x" not in custom.sidebar
     assert custom.sidebar["j"] == "down"  # untouched
     assert custom.problems == []
@@ -53,6 +53,6 @@ def test_a_broken_file_falls_back_to_the_defaults(tmp_path):
 
 
 def test_the_palette_shows_your_keys(tmp_path):
-    custom = keys.load(write(tmp_path, '[sidebar]\npin = "p"\n'))
+    custom = keys.load(write(tmp_path, '[sidebar]\npin = "w"\n'))
     pin = next(e for e in keys.palette_entries(custom.sidebar) if e.action == "pin")
-    assert pin.key == "p"
+    assert pin.key == "w"
