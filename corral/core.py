@@ -135,6 +135,8 @@ def moves_panes(fn: Callable) -> Callable:
     def wrapper(world: World, *args, **kwargs):
         with pane_lock():
             world.panes = tmux.list_panes()
+            here = {p.id for p in world.panes if p.session == CC}
+            world.sessions = [s for s in world.sessions if s.pane_id in here]  # gone since the look
             return fn(world, *args, **kwargs)
 
     return wrapper
@@ -176,8 +178,8 @@ def resize_sidebar(world: World, step: int) -> None:
 @moves_panes
 def goto(world: World, pane_id: str, focus: bool = True) -> None:
     sb, st = world.sidebar, world.stage
-    if not sb:
-        return
+    if not sb or pane_id not in {p.id for p in world.panes if p.session == CC}:
+        return  # (a pane that has left corral, e.g. moved out by corral stop, stays where it is)
     zoomed = is_zoomed(sb.window)
     if st and st.id == pane_id:
         pass
@@ -422,13 +424,14 @@ def release(panes: list[str]) -> None:
     keep running. Starting corral again can move them back in (see adopt)."""
     if not panes:
         return
-    created = not _has_session(KEEP_SESSION)
-    if created:  # a detached session to hold them; it starts with one throwaway window
-        tmux.run("new-session", "-d", "-s", KEEP_SESSION)
-    for pane in panes:
-        tmux.run("break-pane", "-d", "-s", pane, "-t", f"{KEEP_SESSION}:")
-    if created:
-        tmux.run("kill-window", "-t", f"{KEEP_SESSION}:^")
+    with pane_lock():  # the sidebar mustn't swap them around meanwhile
+        created = not _has_session(KEEP_SESSION)
+        if created:  # a detached session to hold them; it starts with one throwaway window
+            tmux.run("new-session", "-d", "-s", KEEP_SESSION)
+        for pane in panes:
+            tmux.run("break-pane", "-d", "-s", pane, "-t", f"{KEEP_SESSION}:")
+        if created:
+            tmux.run("kill-window", "-t", f"{KEEP_SESSION}:^")
 
 
 def _has_session(name: str) -> bool:
@@ -440,9 +443,10 @@ def stop() -> int | None:
     moved, or None if corral isn't running."""
     if not _has_session(CC):
         return None
-    world = snapshot()
-    release([s.pane_id for s in world.sessions])
-    tmux.run("kill-session", "-t", f"={CC}")
+    with pane_lock():
+        world = snapshot()
+        release([s.pane_id for s in world.sessions])
+        tmux.run("kill-session", "-t", f"={CC}")
     return len(world.sessions)
 
 
