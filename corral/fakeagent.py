@@ -63,8 +63,14 @@ def write_closed_session(
 
 class FakeAgent:
     def __init__(
-        self, name: str = "", session_id: str = "", work: float = 4.0, exit_delay: float = 0.0
+        self,
+        name: str = "",
+        session_id: str = "",
+        work: float = 4.0,
+        exit_delay: float = 0.0,
+        hooks: bool = True,
     ) -> None:
+        self.hooks = hooks  # False: like Claude without the corral plugin (no hook events)
         self.work = work  # seconds a task takes
         self.exit_delay = exit_delay  # seconds it takes to shut down
         self.pid = os.getpid()
@@ -140,7 +146,9 @@ class FakeAgent:
             time.sleep(3600)
 
     def event(self, name: str, **extra) -> None:
-        """What the corral plugin's hook would record for this session."""
+        """What the corral plugin's hook would record for this session (nothing without hooks)."""
+        if not self.hooks:
+            return
         paths.EVENTS_DIR.mkdir(parents=True, exist_ok=True)
         data = {"event": name, "type": None, "message": None, "ts": int(time.time()), **extra}
         (paths.EVENTS_DIR / f"{self.session_id}.json").write_text(json.dumps(data))
@@ -173,6 +181,7 @@ class FakeAgent:
             return
         self.status = "busy"
         self.register()
+        self.event("UserPromptSubmit")  # the first thing the hooks report, as Claude's do
         if line.startswith("/ask"):
             self.asking = True
             tool = line[4:].strip() or "a tool"
@@ -214,8 +223,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--resume", default="")
     ap.add_argument("--work", type=float, default=4.0, help="seconds a task takes")
     ap.add_argument("--exit-delay", type=float, default=0.0, help="seconds it takes to shut down")
+    ap.add_argument("--no-hooks", action="store_true", help="like Claude without the corral plugin")
     args = ap.parse_args(argv)
-    FakeAgent(args.name, args.resume, args.work, args.exit_delay).run()
+    FakeAgent(args.name, args.resume, args.work, args.exit_delay, hooks=not args.no_hooks).run()
     return 0
 
 
