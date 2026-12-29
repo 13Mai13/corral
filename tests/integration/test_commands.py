@@ -299,3 +299,16 @@ def test_ctrl_o_in_the_github_list_shows_a_prs_overview(command, fake_gh):
     env = {**fake_gh([review], prs={"12": SHOP_PR}), "FAKE_FZF_PICK": "1", "FAKE_FZF_KEY": "ctrl-o"}
     result = command("corral-ctl", "github-popup", env=env, input="\n")
     assert "me/shop#12  Faster checkout" in result.stdout and "── generated" in result.stdout
+
+
+def test_pr_shows_what_people_said_and_hides_the_bots(command, fake_gh):
+    talk = {**SHOP_PR,
+            "comments": [{"author": {"login": "bob"}, "body": "Why a new cache?", "createdAt": "2026-12-28T09:00:00Z"},
+                         {"author": {"login": "codecov"}, "body": "Coverage 91%", "createdAt": "2026-12-28T09:30:00Z"}],
+            "reviews": [{"author": {"login": "alice"}, "body": "", "state": "APPROVED",
+                         "submittedAt": "2026-12-28T10:00:00Z"}]}  # fmt: skip
+    out = command("corral-ctl", "pr", "me/shop", "12", env=fake_gh([], prs={"12": talk})).stdout
+    assert "conversation: 2 from people · 1 from bots, hidden" in out
+    assert "  bob\n    Why a new cache?" in out and "  alice · approved" in out
+    assert "Coverage" not in out
+    assert out.index("── generated") < out.index("── conversation")  # the shape first

@@ -58,3 +58,43 @@ def test_the_overview_shows_the_shape_then_the_files_by_kind():
     assert "generated      1 file    +900   -850" in text
     assert text.index("── source") < text.index("── tests") < text.index("── generated")
     assert "   +40   -10  src/cart.py" in text
+
+
+def test_bots_are_told_apart_from_people():
+    from corral.pr import is_bot
+
+    assert all(
+        is_bot(x) for x in ("dependabot[bot]", "github-actions", "codecov", "renovate", "coderabbitai")
+    )
+    assert not any(is_bot(x) for x in ("alice", "bot-lover", "robotics-team"))
+
+
+def test_the_conversation_shows_people_in_order_and_counts_the_bots():
+    from corral.pr import Message, conversation
+
+    messages = [
+        Message("codecov", "Coverage 91% (+0.2%)", "2026-12-28T10:00:00Z"),
+        Message("bob", "Why a new cache here?\nThe old one is fine.", "2026-12-28T09:00:00Z"),
+        Message("alice", "", "2026-12-28T11:00:00Z", review="APPROVED"),
+        Message("github-actions", "Deployed preview", "2026-12-28T10:30:00Z"),
+    ]
+    text = conversation(messages)
+    assert text.splitlines()[0].startswith("── conversation: 2 from people · 2 from bots, hidden ─")
+    assert text.index("bob") < text.index("alice")  # oldest first
+    assert "  bob\n    Why a new cache here?\n    The old one is fine." in text
+    assert "  alice · approved" in text
+    assert "codecov" not in text and "Deployed" not in text
+
+
+def test_no_conversation_yet():
+    from corral.pr import conversation
+
+    assert conversation([]).startswith("── conversation: none yet")
+
+
+def test_an_empty_commented_review_isnt_shown_it_says_nothing():
+    from corral.pr import Message, conversation
+
+    text = conversation([Message("bob", "", "2026-12-28T09:00:00Z", review="COMMENTED"),
+                         Message("ann", "", "2026-12-28T10:00:00Z", review="APPROVED")])  # fmt: skip
+    assert "bob" not in text and "ann · approved" in text and "1 from people" in text
