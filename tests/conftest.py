@@ -480,6 +480,8 @@ case "$1 $2" in
   "api notifications"*) cat {data} ;;
   "pr view") f="$(dirname {data})/pr-$3.json"; [ -f "$f" ] && cat "$f" || {{ echo "no pull requests found" >&2; exit 1; }} ;;
   "pr diff") f="$(dirname {data})/pr-$3.diff"; [ -f "$f" ] && cat "$f" || exit 1 ;;
+  "api -X") d="$(dirname {data})"; cat > "$d/posted.json"; echo "$@" > "$d/posted-args"
+            [ -f "$d/post-fails" ] && {{ cat "$d/post-fails" >&2; exit 1; }}; echo '{{"id": 1}}' ;;
   *) exit 1 ;;
 esac
 """

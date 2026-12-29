@@ -1,5 +1,6 @@
 """corral's commands run as real processes against an isolated tmux server."""
 
+import json
 import os
 import time
 
@@ -355,3 +356,58 @@ def test_ctrl_e_in_the_github_list_asks_the_agent_for_an_overview(command, fake_
            "FAKE_FZF_PICK": "1", "FAKE_FZF_KEY": "ctrl-e", "CORRAL_AGENT_CMD": str(agent)}  # fmt: skip
     out = command("corral-ctl", "github-popup", env=env, input="\n").stdout
     assert "It caches carts." in out
+
+
+DRAFTS = (
+    "## src/cart.py:42\nWhy cache forever?\n\n## general\nLooks good.\n\n## web/Cart.tsx:7\nMissing key.\n"
+)
+
+
+def drafts_file(repo="me/shop", number="12"):
+    from corral import drafts
+
+    path = drafts.path(repo, number)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def test_drafts_are_posted_as_one_review_only_after_you_say_yes(command, fake_gh, tmp_path):
+    drafts_file().write_text(DRAFTS)
+    env = fake_gh([])
+    out = command("corral-ctl", "drafts", "me/shop", "12", env=env, input="p\ny\n").stdout
+    assert "2 line comments and a general one" in out and "src/cart.py:42" in out
+    posted = json.loads((tmp_path / "posted.json").read_text())
+    assert posted["event"] == "COMMENT" and posted["body"] == "Looks good."
+    assert [(c["path"], c["line"]) for c in posted["comments"]] == [("src/cart.py", 42), ("web/Cart.tsx", 7)]
+    assert "repos/me/shop/pulls/12/reviews" in (tmp_path / "posted-args").read_text()
+    assert "Posted to me/shop#12." in out and not drafts_file().exists()  # done: kept aside, not posted twice
+
+
+def test_no_means_nothing_is_posted_and_the_drafts_stay(command, fake_gh, tmp_path):
+    drafts_file().write_text(DRAFTS)
+    command("corral-ctl", "drafts", "me/shop", "12", env=fake_gh([]), input="p\nn\n")
+    assert not (tmp_path / "posted.json").exists() and drafts_file().read_text() == DRAFTS
+
+
+def test_when_github_refuses_you_see_why_and_keep_the_drafts(command, fake_gh, tmp_path):
+    drafts_file().write_text(DRAFTS)
+    env = fake_gh([])
+    (tmp_path / "post-fails").write_text("Validation Failed: line must be part of the diff")
+    out = command("corral-ctl", "drafts", "me/shop", "12", env=env, input="p\ny\n").stdout
+    assert "line must be part of the diff" in out and drafts_file().read_text() == DRAFTS
+
+
+def test_without_drafts_it_says_how_they_come(command, fake_gh):
+    out = command("corral-ctl", "drafts", "me/shop", "12", env=fake_gh([]), input="q\n").stdout
+    assert "no drafts for me/shop#12 yet" in out and "Ctrl-S" in out
+
+
+def test_ctrl_r_in_the_github_list_opens_that_prs_drafts(command, fake_gh, tmp_path):
+    drafts_file().write_text(DRAFTS)
+    review = {"id": "1", "reason": "review_requested", "updated_at": "2026-12-20T10:00:00Z",
+              "repository": {"full_name": "me/shop"},
+              "subject": {"title": "Faster checkout", "type": "PullRequest",
+                          "url": "https://api.github.com/repos/me/shop/pulls/12"}}  # fmt: skip
+    env = {**fake_gh([review]), "FAKE_FZF_PICK": "1", "FAKE_FZF_KEY": "ctrl-r"}
+    out = command("corral-ctl", "github-popup", env=env, input="q\n\n").stdout
+    assert "Review drafts for me/shop#12" in out and not (tmp_path / "posted.json").exists()
