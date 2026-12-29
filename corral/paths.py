@@ -44,3 +44,5 @@ DAILY_CAP = number_setting("CAP", "300")
 SIDEBAR_WIDTH = number_setting("WIDTH", "34", int)
 # Folders whose subfolders the new-session picker also lists, e.g. "~/code:~/work".
 PROJECT_DIRS = [os.path.expanduser(p) for p in setting("PROJECT_DIRS").split(os.pathsep) if p.strip()]
+
+TICK = number_setting("TICK", "1.0")  # seconds between the sidebar's looks (tests use less)
