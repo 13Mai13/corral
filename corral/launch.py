@@ -167,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
         return setup.main(argv[1:])
     if any(a in ("-h", "--help") for a in argv):
         print(
-            "usage: corral [--no-attach]\n       corral --demo [--no-attach]\n       corral doctor\n       corral plugin install|update|status|uninstall\n       corral stop\n       corral uninstall\n       corral setup\n\n"
+            "usage: corral [--no-attach]\n       corral --demo [--no-attach]\n       corral doctor [--report]\n       corral plugin install|update|status|uninstall\n       corral stop\n       corral uninstall\n       corral setup\n\n"
             "Open (or reattach to) the sidebar for your Claude Code sessions in tmux.\n"
             "`corral doctor` checks what corral needs and tells you how to fix what's missing."
         )
