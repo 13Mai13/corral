@@ -1,0 +1,1 @@
+**Debug log (`CORRAL_DEBUG=1`):** every tmux command corral runs (with its result) and every session file it skips, and why, as JSON lines in `~/.local/state/corral/debug.jsonl`. Local only, capped at 5 MB. For when a session doesn't show up or a pane ends up in the wrong place.
