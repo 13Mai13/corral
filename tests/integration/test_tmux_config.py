@@ -22,7 +22,12 @@ bind -n M-z resize-pane -Z
 def user_conf(tmp_path, tmux):
     conf = tmp_path / "tmux.conf"
     conf.write_text(USER_CONF)
+    # Start the server with it, as tmux does with your ~/.tmux.conf; the holder session keeps
+    # the server up. -f only counts when this starts the server, so source it too, in case one
+    # was already running (sourcing alone does nothing without a server).
+    tmux("-f", str(conf), "new-session", "-d", "-s", "holder", "sleep 3600")
     tmux("source-file", str(conf))
+    assert "my own Alt+Space" in tmux("list-keys", "-T", "root", "M-Space")
     yield
     for key in ("M-Space", "M-z"):
         tmux("unbind", "-n", key)

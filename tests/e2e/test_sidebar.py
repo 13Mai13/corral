@@ -22,8 +22,10 @@ def test_the_sidebar_lists_sessions_and_space_opens_the_selected_one(corral_app,
     first = agents.start("first", cwd=project("a"))
     second = agents.start("second", cwd=project("b"))
     wait_for(lambda: "first" in app.screen() and "second" in app.screen(), what="both sessions listed")
-    stage(wait_for, second.pane, "corral to put the most recent session on stage")
-    app.press("Space")  # the cursor starts on row 1: "first"
+    # (which one corral puts on stage first depends on timing; test_core covers that rule)
+    app.press("j", "Space")
+    stage(wait_for, second.pane, "Space to open the second session")
+    app.press("k", "Space")
     stage(wait_for, first.pane, "Space to open the first session")
 
 
@@ -471,10 +473,56 @@ def test_shift_r_restarts_all_the_marked_sessions(corral_app, agents, project, w
 def add_note(app, text, wait_for):
     app.press("t")
     wait_for(lambda: "Note for" in app.screen(), what="the note prompt")
-    for key in ("C-u",):  # start from an empty line
-        app.press(key)
-    tmux_type(app, text)
+    type_into_prompt(app, text, wait_for)
     app.press("Enter")
+
+
+def prompt_text(app) -> str | None:
+    """What's typed in the open prompt's input box (drawn between ▊ and ▎), if one is open."""
+    for line in app.screen().splitlines():
+        if "▊" in line and "▎" in line:
+            inner = line.split("▊", 1)[1].rsplit("▎", 1)[0].strip()
+            if inner.strip("▔▁"):
+                return inner
+    return None
+
+
+def type_into_prompt(app, text, wait_for):
+    """Clear a prompt and type `text`, until it shows. A prompt takes a moment to get focus,
+    and keys sent before that are dropped (a person never types that fast; a busy test can).
+    A `~` typed last and then deleted proves the whole line arrived, even an empty one."""
+
+    def shows(seen: str | None) -> bool:  # a long line scrolls: the box shows its end
+        return bool(seen) and seen.endswith("~") and (text + "~").endswith(seen)
+
+    def typed():
+        app.press("C-u")
+        tmux_type(app, text + "~")
+        try:
+            return wait_for(lambda: shows(prompt_text(app)), timeout=1.5, what="the text in the prompt")
+        except AssertionError:
+            return False
+
+    wait_for(typed, timeout=10, what=f"{text!r} typed into the prompt")
+    app.press("BSpace")
+
+
+def find(app, text, wait_for):
+    """Open find (/) and type `text`, until the find line shows it (the line takes a moment to
+    get focus; keys sent before that are dropped)."""
+
+    def typed():
+        if not any(line.startswith("/") for line in app.screen().splitlines()):
+            app.press("/")
+        app.press("C-u")
+        tmux_type(app, text)
+        try:
+            return wait_for(lambda: any(line.startswith("/") and text in line for line in app.screen().splitlines()),
+                            timeout=1.5, what="the find line")  # fmt: skip
+        except AssertionError:
+            return False
+
+    wait_for(typed, timeout=10, what=f"find {text!r}")
 
 
 def tmux_type(app, text):
@@ -505,8 +553,7 @@ def test_find_matches_tags_in_notes(corral_app, agents, project, wait_for):
     add_note(app, "needs a decision #blocked", wait_for)
     wait_for(lambda: "#blocked" in app.screen(), what="the note")
     app.press("k", "k")  # move the cursor away from charlie
-    app.press("/")
-    tmux_type(app, "#blocked")
+    find(app, "#blocked", wait_for)
     app.press("Enter", "x")
     wait_for(lambda: "Close “charlie”?" in app.screen(), what="find to land on charlie")
 
@@ -527,8 +574,7 @@ def test_r_renames_the_selected_session(corral_app, agents, project, wait_for):
     wait_for(lambda: "untitled" in app.screen(), what="listed")
     app.press("r")
     wait_for(lambda: "Rename session" in app.screen(), what="the rename prompt")
-    app.press("C-u")  # clear the current name
-    tmux_type(app, "billing fix")
+    type_into_prompt(app, "billing fix", wait_for)
     app.press("Enter")
     wait_for(
         lambda: "billing fix" in app.screen() and "Rename session" not in app.screen(), what="the new name"
