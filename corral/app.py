@@ -535,6 +535,7 @@ class Sidebar(App):
     ENABLE_COMMAND_PALETTE = False
     AUTO_FOCUS = None
     HINT = "␣ open  f full  n new  u recover\nr rename  x close  /find  ?help"
+    status_problems: list[str] = []  # setup problems that blind the status (see _check_setup)
     last_states: dict[str, str] | None = None  # session id → state at the last tick (see attention)
     announced: dict[str, str]  # session id → the last event notified (see attention)
     _looked_at = 0.0  # when last_states was last saved
@@ -576,6 +577,7 @@ class Sidebar(App):
 
     def on_mount(self) -> None:
         self.announced = {}
+        self._check_setup()
         custom = keys.load()
         self.keymap = custom.sidebar
         self.settings = config.load()
@@ -769,7 +771,19 @@ class Sidebar(App):
         t.append_text(bar(frac, width))
         t.append_text(self._github_line())
         t.append_text(self._quiet_line())
+        silent = len(attention.not_reporting(self.world.sessions, time.time())) if self.world else 0
+        if line := attention.degraded_line(self.status_problems, silent):
+            t.append("\n" + line, style="bold yellow")
         self.query_one("#header", Static).update(t)
+
+    @work(thread=True)
+    def _check_setup(self) -> None:
+        """Once, in the background (asking `claude` takes a moment): is anything keeping the
+        sessions' status from reaching corral? Shown in the header until fixed."""
+        from . import doctor
+
+        probe = doctor.Probe()
+        self.status_problems = doctor.status_problems([doctor.check_jq(probe), doctor.check_plugin(probe)])
 
     def _quiet_line(self) -> Text:
         """`🔕 quiet until 15:30` while do not disturb is on."""
