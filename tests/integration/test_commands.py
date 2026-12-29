@@ -244,3 +244,13 @@ def _alive(pid):
         return True
     except ProcessLookupError:
         return False
+
+
+def test_doctor_report_has_counts_but_no_session_names_or_folders(command, agents, project):
+    command("corral", "--no-attach")
+    agents.start("secret-project", cwd=project("secret-folder"))
+    result = command("corral", "doctor", "--report")
+    assert result.returncode == 0
+    assert "sessions: 1 (idle 1)" in result.stdout and "| tmux |" in result.stdout
+    assert "secret" not in result.stdout
+    assert os.path.expanduser("~") not in result.stdout
