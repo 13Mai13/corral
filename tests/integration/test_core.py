@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from corral import core, paths, store
+from corral import core, paths, sessions, store
 
 pytestmark = pytest.mark.integration
 
@@ -417,6 +417,25 @@ def test_next_waiting_goes_through_the_queue_longest_waiting_first(corral, agent
     assert core.snapshot().stage.id == earlier.pane  # round again
     core.next_waiting(core.snapshot(), -1)
     assert core.snapshot().stage.id == later.pane
+
+
+def test_a_session_file_whose_pid_now_belongs_to_another_process_is_ignored(corral, agents, project):
+    import json
+    import subprocess
+
+    agents.start("real", cwd=project("a"))
+    newcomer = subprocess.Popen(["sleep", "60"])  # a process that got a dead session's pid
+    try:
+        an_hour_ago = int((time.time() - 3600) * 1000)
+        (paths.SESSIONS_DIR / f"{newcomer.pid}.json").write_text(json.dumps({
+            "pid": newcomer.pid, "sessionId": "gone", "cwd": str(project("b")), "name": "ghost",
+            "status": "idle", "startedAt": an_hour_ago, "kind": "interactive",
+        }))  # fmt: skip
+        found = [s.name for s in sessions.read_claude_sessions()]
+        assert "ghost" not in found and "real" in found
+    finally:
+        newcomer.kill()
+        (paths.SESSIONS_DIR / f"{newcomer.pid}.json").unlink(missing_ok=True)
 
 
 def test_a_pane_you_split_off_the_stage_by_hand_gets_its_own_window(corral, agents, project, tmux):

@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass, field
 
 from . import paths
@@ -73,8 +74,39 @@ def _alive(pid: int) -> bool:
         return True
 
 
+REUSE_SLACK = 10  # seconds: a process may start a little before its session file says
+
+
+def parse_etime(text: str) -> int | None:
+    """Seconds from ps's elapsed time: `mm:ss`, `hh:mm:ss` or `d-hh:mm:ss`."""
+    days, _, rest = text.strip().rpartition("-")
+    try:
+        parts = [int(x) for x in rest.split(":")]
+        d = int(days) if days else 0
+    except ValueError:
+        return None
+    if not 2 <= len(parts) <= 3:
+        return None
+    h, m, sec = ([0] + parts)[-3:]
+    return d * 86400 + h * 3600 + m * 60 + sec
+
+
+def process_starts() -> dict[int, float]:
+    """pid → when the process started (seconds), for every process."""
+    res = subprocess.run(["ps", "-eo", "pid=,etime="], capture_output=True, text=True)
+    now, out = time.time(), {}
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0].isdigit() and (age := parse_etime(parts[1])) is not None:
+            out[int(parts[0])] = now - age
+    return out
+
+
 def read_claude_sessions() -> list[Session]:
+    """Live sessions from Claude's session files. A file whose pid is gone, or now belongs to
+    a newer process (the pid was reused), is skipped."""
     out = []
+    starts = None
     for f in paths.SESSIONS_DIR.glob("*.json"):
         try:
             d = json.loads(f.read_text())
@@ -83,6 +115,11 @@ def read_claude_sessions() -> list[Session]:
         pid = d.get("pid")
         if not isinstance(pid, int) or d.get("kind", "interactive") != "interactive" or not _alive(pid):
             continue
+        started_at = (d.get("startedAt") or 0) / 1000
+        if started_at:
+            starts = process_starts() if starts is None else starts  # one ps call, only if needed
+            if starts.get(pid, 0) > started_at + REUSE_SLACK:
+                continue  # that pid is someone else's now
         out.append(
             Session(
                 pid=pid,
@@ -91,7 +128,7 @@ def read_claude_sessions() -> list[Session]:
                 name=d.get("name") or "",
                 name_source=d.get("nameSource") or "",
                 status=d.get("status", "idle"),
-                started_at=(d.get("startedAt") or 0) / 1000,
+                started_at=started_at,
                 status_updated_at=(d.get("statusUpdatedAt") or d.get("updatedAt") or 0) / 1000,
             )
         )

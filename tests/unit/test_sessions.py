@@ -116,3 +116,12 @@ def test_a_working_agent_with_no_activity_for_a_while_may_be_stuck():
     assert not may_be_stuck(WORKING, last_active=0.0, now=599.0, after=600.0)
     assert not may_be_stuck(IDLE, last_active=0.0, now=9999.0, after=600.0)  # idle is meant to be quiet
     assert not may_be_stuck(WORKING, last_active=0.0, now=9999.0, after=0.0)  # 0 turns it off
+
+
+def test_elapsed_times_from_ps_in_every_shape():
+    from corral.sessions import parse_etime
+
+    assert parse_etime("05:07") == 307
+    assert parse_etime("02:05:07") == 7507
+    assert parse_etime("3-02:05:07") == 3 * 86400 + 7507
+    assert parse_etime("junk") is None
