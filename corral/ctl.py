@@ -261,7 +261,12 @@ def _github_popup() -> int:
         if not where.exists():
             where.parent.mkdir(parents=True, exist_ok=True)
             where.write_text(drafts.template(item.repo, item.number))
-    core.new_session(clone, f"{item.label}: {item.ref}", prompt=github.session_prompt(item))
+    style = ""
+    if item.reason == "review_requested":
+        style = _pick_style(github.review_styles())
+        if style is None:
+            return 0  # cancelled
+    core.new_session(clone, f"{item.label}: {item.ref}", prompt=github.session_prompt(item, style))
     return 0
 
 
@@ -336,6 +341,31 @@ def _short_status() -> int:
     core.mark_stuck(w, config.load().agents.stuck_after)
     print(attention.short_status(w.sessions))
     return 0
+
+
+def _pick_style(styles: dict[str, str]) -> str | None:
+    """Which review style (see github.review_styles): its focus text, or None if you cancelled."""
+    if len(styles) == 1:
+        return next(iter(styles.values()))
+    names = list(styles)
+    fzf = shutil.which("fzf")
+    if fzf:
+        res = subprocess.run(
+            [fzf, "--prompt", "review style> ", "--height", "100%", "--no-sort", "--delimiter", "\t",
+             "--header", "How should the agent review it? Your own: ~/.config/corral/prompts/<style>.md"],
+            input="\n".join(f"{n}\t{styles[n][:90]}" for n in names), stdout=subprocess.PIPE, text=True,
+        )  # fmt: skip
+        name = res.stdout.strip().split("\t", 1)[0] if res.returncode == 0 else ""
+        return styles.get(name)
+    for i, n in enumerate(names, 1):
+        print(f"{i:>3}  {n:<10} {styles[n][:70]}")
+    try:
+        pick = input("\nStyle (Enter for review): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return None
+    if not pick:
+        return styles[names[0]]
+    return styles[names[int(pick) - 1]] if pick.isdigit() and 0 < int(pick) <= len(names) else None
 
 
 def _drafts(repo: str, number: str) -> int:

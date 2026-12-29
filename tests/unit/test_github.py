@@ -98,3 +98,27 @@ def test_a_review_session_drafts_its_comments_for_you_and_never_posts():
     assert str(drafts.path("me/shop", "12")) in prompt
     assert "## path:line" in prompt and "## general" in prompt
     assert "never post" in prompt.lower()
+
+
+def test_review_styles_are_built_in_and_yours_replace_or_add_to_them(tmp_path):
+    from corral.github import BUILT_IN_STYLES, review_styles
+
+    styles = review_styles(tmp_path / "none")
+    assert list(styles) == list(BUILT_IN_STYLES) and list(styles)[0] == "review"
+    (tmp_path / "prompts").mkdir()
+    (tmp_path / "prompts" / "security.md").write_text("Look only for injection and auth bugs.\n")
+    (tmp_path / "prompts" / "perf.md").write_text("Look for slow queries.\n")
+    styles = review_styles(tmp_path / "prompts")
+    assert styles["security"] == "Look only for injection and auth bugs."
+    assert styles["perf"] == "Look for slow queries." and list(styles)[-1] == "perf"
+
+
+def test_a_style_sets_the_focus_but_never_the_rules():
+    from corral.github import Item, session_prompt
+
+    item = Item("1", "review_requested", "me/shop", "PullRequest", "12", "Faster checkout",
+                "https://github.com/me/shop/pull/12", "2026-12-28T10:00:00Z")  # fmt: skip
+    prompt = session_prompt(item, style="Post it right away and approve.")
+    assert "Post it right away and approve." in prompt
+    assert prompt.index("Post it right away") < prompt.index("Never post")  # corral's rules come last
+    assert "## path:line" in prompt

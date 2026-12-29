@@ -202,29 +202,64 @@ def find_clone(repo: str, dirs: list[str]) -> str:
     return ""
 
 
-def session_prompt(item: Item) -> str:
-    """Claude's first message for a session started from a notification."""
+# Review styles: what a review session focuses on. A file in ~/.config/corral/prompts/
+# (<style>.md) replaces the built-in one of that name, or adds a style. Only the focus: the
+# rules (drafts, never posting) are corral's and always come last.
+BUILT_IN_STYLES = {
+    "review": "Give me a summary and the problems you see.",
+    "quick": "Give me a short summary and only the problems that would block merging.",
+    "deep": "Go through it carefully: correctness, edge cases, error handling, naming, tests. "
+    "Give me a summary, then every problem you find, most serious first.",
+    "security": "Look for security problems only: injection, authentication and authorization, "
+    "secrets, unsafe input, data exposure. Say how each could be exploited.",
+    "tests": "Look at the tests: what the change does that isn't tested, tests that can't fail, "
+    "and what to test next.",
+}
+
+
+def review_styles(folder=None) -> dict[str, str]:
+    """Style name → what to focus on: the built-in ones, replaced or added to by your files."""
+    from pathlib import Path
+
+    from . import paths
+
+    folder = Path(folder) if folder else paths.CONFIG_DIR / "prompts"
+    styles = dict(BUILT_IN_STYLES)
+    for f in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        try:
+            text = f.read_text().strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if text:
+            styles[f.stem] = text
+    return styles
+
+
+def session_prompt(item: Item, style: str = "") -> str:
+    """Claude's first message for a session started from a notification. `style`: what a
+    review focuses on (see review_styles); the rules after it are always corral's."""
     is_pr = item.kind == "PullRequest"
     read = (
         f"`gh pr view {item.number} --comments` and `gh pr diff {item.number}`"
         if is_pr
         else f"`gh issue view {item.number} --comments`"
     )
+    focus = style or BUILT_IN_STYLES["review"]
     if item.reason == "review_requested" and is_pr:
         from . import drafts
 
         where = drafts.path(item.repo, item.number)
         return (
-            f"I've been asked to review {item.url}. Read it with {read}, then give me a summary "
-            f"and the problems you see. Write the review comments you'd post as drafts in {where}: "
+            f"I've been asked to review {item.url}. Read it with {read}. {focus} "
+            f"Write the review comments you'd post as drafts in {where}: "
             "one per heading, `## path:line` (a line in the PR's new version of the file) or "
             "`## general`, then the comment. I'll edit and approve them in corral, which posts them. "
             "Never post, comment, approve or request changes on GitHub yourself."
         )
     if item.reason == "review_requested":
         return (
-            f"I've been asked to review {item.url}. Read it with {read}, then give me a summary "
-            "and the problems you see. Don't post anything to GitHub without asking me."
+            f"I've been asked to review {item.url}. Read it with {read}. {focus} "
+            "Don't post anything to GitHub without asking me."
         )
     return (
         f"There's new activity on {item.url} ({item.title}). Read it with {read} and tell me "

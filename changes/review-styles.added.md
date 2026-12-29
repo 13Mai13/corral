@@ -1,0 +1,1 @@
+**Review styles (`Ctrl-S` on a review request):** choose how the session reviews: `review`, `quick`, `deep`, `security` or `tests`. A file in `~/.config/corral/prompts/<style>.md` replaces a built-in style or adds your own. A style sets only the focus: drafting instead of posting stays corral's rule.
