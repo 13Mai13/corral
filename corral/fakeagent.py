@@ -32,6 +32,9 @@ def transcript_path(cwd: str, session_id: str, projects: Path | None = None) -> 
     return (projects or paths.PROJECTS_DIR) / folder / f"{session_id}.jsonl"
 
 
+PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"  # what a terminal wraps a paste in
+
+
 def append(path: Path, session_id: str, row: dict, when: float | None = None) -> None:
     """One transcript row, in Claude's format."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,9 +142,21 @@ class FakeAgent:
         signal.signal(signal.SIGWINCH, lambda *_: self.draw(self.shown))  # resized: redraw, like a real TUI
         self.start_transcript()
         self.register()
+        sys.stdout.write("\033[?2004h")  # bracketed paste on, as Claude: a paste arrives as one prompt
         self.draw()
-        for line in sys.stdin:  # each line typed at the prompt
-            self.handle(line.strip())
+        pasted: list[str] | None = None
+        for raw in sys.stdin:  # each line typed at the prompt, or a paste between its markers
+            line = raw.rstrip("\n")
+            if pasted is None and PASTE_START in line:
+                pasted, line = [], line.split(PASTE_START, 1)[1]
+            if pasted is None:
+                self.handle(line.strip())
+            elif PASTE_END in line:
+                pasted.append(line.split(PASTE_END, 1)[0])
+                self.handle("\n".join(pasted).strip())
+                pasted = None
+            else:
+                pasted.append(line)
         while True:  # stdin closed: keep the session alive, like an idle agent
             time.sleep(3600)
 

@@ -1,5 +1,6 @@
 """The real sidebar, driven by keystrokes; checked on screen and in tmux."""
 
+import json
 import os
 import shlex
 import sys
@@ -877,5 +878,15 @@ def test_toagent_comments_show_on_the_row_and_a_sends_them_to_that_agent(
     def asked():  # what the agent was given, from its transcript (its screen moves on)
         return "".join(f.read_text() for f in paths.PROJECTS_DIR.glob(f"*/{agent.session_id}.jsonl"))
 
-    wait_for(lambda: "Review comments on your changes (1)" in asked(), what="the agent to get them")
-    assert "store.py:1: use a dataclass here" in asked() and "never be committed" in asked()
+    def prompts():  # each prompt the agent got, as Claude's transcript records it
+        rows = [json.loads(line) for line in asked().splitlines()]
+        return [
+            r["message"]["content"] for r in rows if r["type"] == "user" and "content" in r.get("message", {})
+        ]
+
+    wait_for(
+        lambda: any("Review comments on your changes (1)" in p for p in prompts()),
+        what="the agent to get them",
+    )
+    (review,) = [p for p in prompts() if "Review comments" in p]  # one prompt: pasted, not typed line by line
+    assert "store.py:1: use a dataclass here" in review and "never be committed" in review
