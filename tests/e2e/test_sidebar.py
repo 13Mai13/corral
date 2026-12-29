@@ -822,6 +822,20 @@ def test_shift_q_stops_corral_after_asking_and_agents_keep_running(
     assert agent.pane in tmux("list-panes", "-s", "-t", "claude", "-F", "#{pane_id}").split()
 
 
+def test_with_fifty_sessions_the_sidebar_still_answers_keys_quickly(corral_app, many, wait_for):
+    app = corral_app()
+    many(50)
+    wait_for(lambda: "session 0" in app.screen(), timeout=15, what="the list")
+    time.sleep(1.2)  # a look after the last session file was written, so all 50 are listed
+    start = time.time()
+    app.press("/")
+    tmux_type(app, "session 49")
+    app.press("Enter", "x")  # x asks about the session under the cursor
+    wait_for(lambda: "Close “session 49”?" in app.screen(), what="find to land on the 50th")
+    assert time.time() - start < 5  # typing included (0.15 s per key)
+    app.press("n")
+
+
 def test_a_working_session_whose_hooks_dont_report_is_flagged_in_the_header(
     corral_app, agents, project, wait_for
 ):

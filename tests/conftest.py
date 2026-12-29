@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -100,6 +101,37 @@ def terminal_notifier():
     fake.chmod(0o755)
     yield fake
     fake.unlink(missing_ok=True)
+
+
+@pytest.fixture
+def many(project):
+    """Make n light sessions in corral: a `sleep` in a pane, with the session file and a
+    transcript like Claude's. Cheap, so tests can have 50."""
+    started = []
+
+    def make(n: int) -> None:
+        for i in range(n):
+            folder = project(f"p{i}")
+            pane = tmux("new-window", "-d", "-t", "corral:", "-P", "-F", "#{pane_id}", "sleep 3600")
+            pid = int(tmux("display-message", "-p", "-t", pane, "#{pane_pid}"))
+            sid = str(uuid.uuid4())
+            now = int(time.time() * 1000)
+            (paths.SESSIONS_DIR / f"{pid}.json").write_text(json.dumps({
+                "pid": pid, "sessionId": sid, "cwd": str(folder), "name": f"session {i}", "status": "idle",
+                "startedAt": now, "statusUpdatedAt": now, "kind": "interactive",
+            }))  # fmt: skip
+            transcript = paths.PROJECTS_DIR / str(folder).replace("/", "-") / f"{sid}.jsonl"
+            transcript.parent.mkdir(parents=True, exist_ok=True)
+            lines = [{"type": "ai-title", "aiTitle": f"task {i}"}] + [
+                {"type": "assistant", "timestamp": "2026-12-29T10:00:00Z", "message": {"content": "x" * 200}}
+                for _ in range(200)
+            ]
+            transcript.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+            started.append(pid)
+
+    yield make
+    for pid in started:
+        (paths.SESSIONS_DIR / f"{pid}.json").unlink(missing_ok=True)
 
 
 @pytest.fixture
