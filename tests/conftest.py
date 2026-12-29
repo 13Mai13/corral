@@ -134,6 +134,19 @@ def many(project):
 
 
 @pytest.fixture
+def claude_without_plugin(tmp_path):
+    """`claude` on PATH answers `claude plugin list` with no corral plugin (still never runs a
+    real session). For the sidebar too: it's the same PATH. Restored afterwards."""
+    stub = BIN / "claude"
+    before = stub.read_text()
+    state = tmp_path / "claude-state.json"
+    state.write_text(json.dumps({"plugins": [], "marketplaces": []}))
+    stub.write_text(FAKE_CLAUDE.format(python=sys.executable, state=str(state)))
+    yield
+    stub.write_text(before)
+
+
+@pytest.fixture
 def config_file():
     """Where your config.toml goes in the test world; removed afterwards."""
     path = CONFIG_DIR / "config.toml"
@@ -250,6 +263,7 @@ class Agents:
         shell_after: bool = False,
         work: float = 0.5,
         exit_delay: float = 0.0,
+        hooks: bool = True,
     ) -> Agent:
         """Start a fake agent in its own window. `shell_after`: like `claude` typed into a
         shell, the pane falls back to a shell when the agent exits."""
@@ -264,6 +278,7 @@ class Agents:
             str(work),
             "--exit-delay",
             str(exit_delay),
+            *([] if hooks else ["--no-hooks"]),
         ]
         if shell_after:
             cmd = ["sh", "-c", shlex.join(cmd) + "; exec sh"]

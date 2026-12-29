@@ -779,3 +779,20 @@ def test_with_fifty_sessions_the_sidebar_still_answers_keys_quickly(corral_app, 
     wait_for(lambda: "Close “session 49”?" in app.screen(), what="find to land on the 50th")
     assert time.time() - start < 5  # typing included (0.15 s per key)
     app.press("n")
+
+
+def test_a_working_session_whose_hooks_dont_report_is_flagged_in_the_header(
+    corral_app, agents, project, wait_for
+):
+    app = corral_app()
+    blind = agents.start("blind", cwd=project("a"), work=60, hooks=False)  # no plugin in this one
+    agents.start("fine", cwd=project("b"))
+    wait_for(lambda: "fine" in app.screen(), what="listed")
+    assert "not reporting" not in app.screen()  # idle: nothing to report yet
+    agents.type(blind, "a long task")
+    wait_for(lambda: "⚠ 1 not reporting status" in app.screen(), what="the warning")
+
+
+def test_without_the_plugin_the_header_says_status_is_limited(corral_app, claude_without_plugin, wait_for):
+    app = corral_app()
+    wait_for(lambda: "⚠ no 'asks' status: no plugin" in app.screen(), what="the warning")

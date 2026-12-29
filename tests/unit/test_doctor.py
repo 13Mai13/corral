@@ -141,3 +141,19 @@ def test_config_file_problems_are_warnings(tmp_path, monkeypatch):
     (tmp_path / "config.toml").write_text("[notifications]\nfinished = 1\n")
     check = doctor.check_config(FakeProbe(tmp_path))
     assert check.status == doctor.WARN and "notifications.finished should be true or false" in check.detail
+
+
+def test_what_limits_the_sidebar_status_from_the_checks():
+    C = doctor.Check
+    checks = [
+        C("jq", doctor.FAIL, "missing: …"),
+        C("plugin", doctor.WARN, "the corral plugin isn't installed; no 'asks permission' status", "corral plugin install"),
+        C("hooks", doctor.WARN, "the last hook event is 30h old"),
+        C("gh", doctor.WARN, "not logged in"),
+    ]  # fmt: skip
+    assert doctor.status_problems(checks) == ["jq missing", "no plugin"]
+    assert doctor.status_problems(
+        [C("plugin", doctor.WARN, "the corral plugin is installed but not enabled")]
+    ) == ["plugin off"]
+    unsure = C("plugin", doctor.WARN, "couldn't list Claude Code plugins")  # not a known problem
+    assert doctor.status_problems([unsure, C("jq", doctor.OK, "installed")]) == []
