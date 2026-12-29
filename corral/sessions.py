@@ -32,6 +32,7 @@ class Session:
     last_active: float = 0.0  # seconds; latest of the session file and the transcript
     state_since: float = 0.0  # seconds; when the session entered its current state
     doing: str | None = None  # the tool step it's running, e.g. "Bash pytest -x"
+    reporting: bool = False  # its hooks have sent at least one event
     stuck: bool = False  # working, but nothing has moved for a while (see may_be_stuck)
     asking: str = ""
     asked_at: float = 0.0  # when that permission prompt came (its hook event's time)  # what a permission prompt asks, from the hook's message
