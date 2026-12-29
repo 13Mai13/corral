@@ -35,3 +35,18 @@ def test_your_global_keys_are_bound_instead_of_the_defaults():
     zoom = next(c for c in cmds if c[2] == "M-m")
     assert zoom[6] == "run-shell -b '/x/corral-ctl zoom'"
     assert "M-z" not in {c[2] for c in cmds}
+
+
+def test_outside_corral_a_key_does_what_you_had_bound_it_to():
+    cmds = launch.key_bindings("corral", "ctl", keep={"M-Space": 'display-message "mine"'})
+    space = next(c for c in cmds if c[2] == "M-Space")
+    assert space[7] == 'display-message "mine"'
+    tab = next(c for c in cmds if c[2] == "M-Tab")
+    assert tab[7] == "send-keys M-Tab"  # nothing of yours: the key goes to the program
+
+
+def test_reading_your_binding_from_tmux_list_keys():
+    line = 'bind-key    -T root M-Space display-message "my own Alt+Space"'
+    assert launch.bound_command(line) == 'display-message "my own Alt+Space"'
+    assert launch.bound_command('bind-key -r -N "zoom it" -T root M-z resize-pane -Z') == "resize-pane -Z"
+    assert launch.bound_command("") is None

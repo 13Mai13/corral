@@ -4,6 +4,7 @@ Run it again from any terminal and it reattaches to the same window.
 """
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -27,18 +28,22 @@ def _tmux(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["tmux", *args], capture_output=True, text=True)
 
 
-def key_bindings(session: str, ctl: str, global_keys: dict[str, str] | None = None) -> list[list[str]]:
+def key_bindings(
+    session: str, ctl: str, global_keys: dict[str, str] | None = None, keep: dict[str, str] | None = None
+) -> list[list[str]]:
     """The tmux commands that bind the global keys, only inside `session`.
 
     Laid out for a small split keyboard: one modifier (Alt) plus thumb or home-row keys.
     Skips the Alt keys Claude's prompt uses (Alt+b/f/d word moves, Alt+Enter newline, Alt+p/t).
     `ctl` is a ready-to-run shell command for corral-ctl. `global_keys` (key → action)
-    replaces the default keys, from keys.toml.
+    replaces the default keys, from keys.toml. `keep` (key → command) is what you had bound
+    a key to before corral: outside the corral session the key still does that.
     """
+    keep = keep or {}
     only = f"#{{==:#{{session_name}},{session}}}"
 
     def bind(key: str, action: str) -> list[str]:
-        return ["bind", "-n", key, "if", "-F", only, action, f"send-keys {key}"]
+        return ["bind", "-n", key, "if", "-F", only, action, keep.get(key, f"send-keys {key}")]
 
     def run(args: str) -> str:
         return f"run-shell -b {shlex.quote(f'{ctl} {args}')}"
@@ -58,6 +63,47 @@ def key_bindings(session: str, ctl: str, global_keys: dict[str, str] | None = No
     cmds = [bind(key, actions[action]) for key, action in chosen.items()]
     cmds += [bind(f"M-{n}", run(f"goto {n}")) for n in range(1, 10)]
     return cmds
+
+
+_BOUND = re.compile(r'^bind-key\s+(?:-r\s+)?(?:-N\s+(?:"(?:[^"\\]|\\.)*"|\S+)\s+)?-T\s+\S+\s+\S+\s+(.*)$')
+
+
+def bound_command(line: str) -> str | None:
+    """The command in a `tmux list-keys` line, or None if there's no binding."""
+    m = _BOUND.match(line.strip())
+    return m[1].strip() if m else None
+
+
+def _kept_option(key: str) -> str:
+    return "@corral_kept_" + key.encode().hex()  # (key names have characters options can't)
+
+
+def kept_bindings(keys_: list[str]) -> dict[str, str]:
+    """Your own bindings for these keys (key → command), saved in the tmux server the first
+    time corral binds over them, so they keep working outside corral and come back on
+    uninstall. A binding you change later is picked up the next time corral starts."""
+    kept = {}
+    for key in keys_:
+        option = _kept_option(key)
+        current = bound_command(_tmux("list-keys", "-T", "root", key).stdout)
+        if current and "corral-ctl" not in current:  # yours, not corral's
+            _tmux("set", "-g", option, current)
+        saved = _tmux("show-options", "-gqv", option).stdout.rstrip("\n")
+        if saved:
+            kept[key] = saved
+    return kept
+
+
+def restore_bindings(keys_: list[str]) -> None:
+    """Undo corral's bindings: yours come back, the rest are unbound."""
+    for key in keys_:
+        option = _kept_option(key)
+        saved = _tmux("show-options", "-gqv", option).stdout.rstrip("\n")
+        _tmux("unbind", "-n", key)
+        if saved:  # what list-keys printed is valid tmux config: let tmux parse it
+            subprocess.run(["tmux", "source-file", "-"], input=f"bind -n {key} {saved}\n", text=True,
+                           capture_output=True)  # fmt: skip
+            _tmux("set", "-gu", option)
 
 
 # Bound by older versions; unbound so the keys reach the app again.
@@ -80,7 +126,8 @@ def configure(session: str, ctl: str) -> None:
     chosen = keys.load().globals
     for key in LEGACY_KEYS + [k for k in keys.GLOBAL_KEYS if k not in chosen]:
         _tmux("unbind", "-n", key)  # a default key you moved goes back to the app
-    for args in key_bindings(session, ctl, chosen):
+    mine = [c[2] for c in key_bindings(session, ctl, chosen)]
+    for args in key_bindings(session, ctl, chosen, kept_bindings(mine)):
         _tmux(*args)
 
 
