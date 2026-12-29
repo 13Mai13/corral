@@ -312,3 +312,46 @@ def test_pr_shows_what_people_said_and_hides_the_bots(command, fake_gh):
     assert "  bob\n    Why a new cache?" in out and "  alice · approved" in out
     assert "Coverage" not in out
     assert out.index("── generated") < out.index("── conversation")  # the shape first
+
+
+def test_explain_asks_the_agent_once_per_head_commit(command, fake_gh, tmp_path):
+    calls = tmp_path / "agent-calls.log"
+    agent = tmp_path / "agent"
+    agent.write_text(f'#!/bin/sh\necho "$@" >> {calls}\n'
+                     'echo "It speeds up checkout by caching carts. Read src/cart.py first."\n'
+                     'echo "(read $(wc -l | tr -d " ") diff lines)"\n')  # fmt: skip
+    agent.chmod(0o755)
+    diff = "diff --git a/src/cart.py b/src/cart.py\n--- a/src/cart.py\n+++ b/src/cart.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n"
+    env = {
+        **fake_gh([], prs={"12": {**SHOP_PR, "headRefOid": "abc123", "_diff": diff}}),
+        "CORRAL_AGENT_CMD": str(agent),
+    }
+    first = command("corral-ctl", "pr", "--explain", "me/shop", "12", env=env).stdout
+    assert "── overview by the agent" in first and "Read src/cart.py first." in first
+    assert "(read 6 diff lines)" in first  # it got the diff on its stdin
+    assert first.index("overview by the agent") < first.index("── source")
+    assert calls.read_text().count("-p") == 1 and "structural overview" in calls.read_text()
+    again = command("corral-ctl", "pr", "--explain", "me/shop", "12", env=env).stdout
+    assert "Read src/cart.py first." in again and calls.read_text().count("-p") == 1  # from the cache
+    plain = command("corral-ctl", "pr", "me/shop", "12", env=env).stdout
+    assert "Read src/cart.py first." in plain  # cached: shown without asking
+
+
+def test_without_explain_the_agent_is_never_asked(command, fake_gh, tmp_path):
+    env = {**fake_gh([], prs={"12": {**SHOP_PR, "headRefOid": "abc123"}}), "CORRAL_AGENT_CMD": "false"}
+    out = command("corral-ctl", "pr", "me/shop", "12", env=env).stdout
+    assert "overview by the agent" not in out and "Ctrl-E" in out  # says how to ask
+
+
+def test_ctrl_e_in_the_github_list_asks_the_agent_for_an_overview(command, fake_gh, tmp_path):
+    agent = tmp_path / "agent"
+    agent.write_text('#!/bin/sh\ncat > /dev/null\necho "It caches carts."\n')
+    agent.chmod(0o755)
+    review = {"id": "1", "reason": "review_requested", "updated_at": "2026-12-20T10:00:00Z",
+              "repository": {"full_name": "me/shop"},
+              "subject": {"title": "Faster checkout", "type": "PullRequest",
+                          "url": "https://api.github.com/repos/me/shop/pulls/12"}}  # fmt: skip
+    env = {**fake_gh([review], prs={"12": {**SHOP_PR, "headRefOid": "abc", "_diff": "diff --git a/x b/x\n"}}),
+           "FAKE_FZF_PICK": "1", "FAKE_FZF_KEY": "ctrl-e", "CORRAL_AGENT_CMD": str(agent)}  # fmt: skip
+    out = command("corral-ctl", "github-popup", env=env, input="\n").stdout
+    assert "It caches carts." in out

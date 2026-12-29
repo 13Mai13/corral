@@ -207,26 +207,26 @@ def _github_popup() -> int:
     if fzf:
         res = subprocess.run(
             [fzf, "--prompt", "github> ", "--height", "100%", "--no-sort",
-             "--delimiter", "\t", "--with-nth", "2..", "--expect", "ctrl-s,ctrl-o",
-             "--header", "Enter: open in browser · Ctrl-O: PR overview · Ctrl-S: start a Claude session on it · Esc: close"],
+             "--delimiter", "\t", "--with-nth", "2..", "--expect", "ctrl-s,ctrl-o,ctrl-e",
+             "--header", "Enter: browser · Ctrl-O: PR overview · Ctrl-E: …with the agent's · Ctrl-S: Claude session · Esc"],
             input="\n".join(f"{k}\t{label}" for k, label in rows),
             stdout=subprocess.PIPE, text=True,
         )  # fmt: skip
         lines = res.stdout.splitlines()
         if len(lines) >= 2:
-            action = {"ctrl-s": "session", "ctrl-o": "overview"}.get(lines[0], "open")
+            action = {"ctrl-s": "session", "ctrl-o": "overview", "ctrl-e": "explain"}.get(lines[0], "open")
             key = lines[1].split("\t", 1)[0]
     else:
         for n, (_, label) in enumerate(rows, 1):
             print(f"{n:>3}  {label}")
         try:
             pick = input(
-                "\nNumber to open (o3 = PR overview of 3, s3 = start a Claude session on 3, Enter to close): "
+                "\nNumber to open (o3 = PR overview of 3, e3 = with the agent's, s3 = start a Claude session on 3, Enter to close): "
             ).strip()
         except (EOFError, KeyboardInterrupt):
             pick = ""
-        if pick[:1] in ("s", "o"):
-            action, pick = {"s": "session", "o": "overview"}[pick[0]], pick[1:]
+        if pick[:1] in ("s", "o", "e"):
+            action, pick = {"s": "session", "o": "overview", "e": "explain"}[pick[0]], pick[1:]
         if pick.isdigit() and 0 < int(pick) <= len(rows):
             key = rows[int(pick) - 1][0]
     item = next((i for i in items if i.id == key), None)
@@ -238,12 +238,12 @@ def _github_popup() -> int:
     if action == "open":
         github.open_in_browser(item.url)
         return 0
-    if action == "overview":
+    if action in ("overview", "explain"):
         if item.kind != "PullRequest" or not item.number:
             print(f"\n  {item.ref} isn't a pull request: no overview.")
             time.sleep(2)
             return 1
-        return _pr(item.repo, item.number)
+        return _pr(item.repo, item.number, explain=action == "explain")
     clone = github.find_clone(item.repo, core.recent_dirs())
     if not clone:
         print(f"\n  No local clone of {item.repo} found among your recent folders.")
@@ -327,9 +327,9 @@ def _short_status() -> int:
     return 0
 
 
-def _pr(repo: str, number: str) -> int:
-    """A PR's shape: changed lines by kind of file, then its files by kind. In a terminal,
-    in a pager (q closes it)."""
+def _pr(repo: str, number: str, explain: bool = False) -> int:
+    """A PR's shape: the agent's overview if there is one (or `explain` asks for it), changed
+    lines by kind of file, its files by kind, then what people said. In a terminal, in a pager."""
     from . import pr
 
     if sys.stdout.isatty():
@@ -338,7 +338,20 @@ def _pr(repo: str, number: str) -> int:
     if got is None:
         print(f"\r\033[K  couldn't get {repo}#{number} (is gh logged in, and can it see that repo?)")
         return 1
-    text = pr.overview(repo, number, got.title, got.files) + "\n\n" + pr.conversation(got.messages)
+    said = pr.cached_explanation(repo, number, got.head)
+    if explain and not said:
+        if sys.stdout.isatty():
+            print("\r\033[Kasking the agent for an overview (this can take a minute)…", end="", flush=True)
+        said = (
+            pr.explain(repo, number, got)
+            or "(the agent couldn't give an overview; is it installed and logged in?)"
+        )
+    text = "\n\n".join([
+        pr.summary(repo, number, got.title, got.files),  # the shape,
+        pr.explanation_section(said),  # the agent's orientation,
+        pr.file_groups(got.files),  # the files,
+        pr.conversation(got.messages),  # what people said
+    ])  # fmt: skip
     pager = shutil.which("less")
     if sys.stdout.isatty() and pager:
         subprocess.run([pager, "-R", "-S", "-+F"], input=text, text=True)
@@ -357,6 +370,9 @@ def main(argv: list[str] | None = None) -> int:
     dnd = sub.add_parser("dnd")  # do not disturb: for N minutes, or off
     dnd.add_argument("minutes")
     prp = sub.add_parser("pr")  # a PR's shape before its diff
+    prp.add_argument(
+        "--explain", action="store_true", help="ask the agent for an overview (costs a model call)"
+    )
     prp.add_argument("repo")
     prp.add_argument("number")
     sh = sub.add_parser("show")  # what clicking a notification runs
@@ -399,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         core.stop()
         return 0
     if args.cmd == "pr":
-        return _pr(args.repo, args.number)
+        return _pr(args.repo, args.number, explain=args.explain)
     if args.cmd == "status":
         return _short_status() if args.short else _status()
     if args.cmd == "dnd":

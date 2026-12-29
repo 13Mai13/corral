@@ -98,3 +98,43 @@ def test_an_empty_commented_review_isnt_shown_it_says_nothing():
     text = conversation([Message("bob", "", "2026-12-28T09:00:00Z", review="COMMENTED"),
                          Message("ann", "", "2026-12-28T10:00:00Z", review="APPROVED")])  # fmt: skip
     assert "bob" not in text and "ann · approved" in text and "1 from people" in text
+
+
+DIFF = """diff --git a/src/cart.py b/src/cart.py
+--- a/src/cart.py
++++ b/src/cart.py
+@@ -1 +1 @@
+-x = 1
++x = 2
+diff --git a/uv.lock b/uv.lock
+--- a/uv.lock
++++ b/uv.lock
+@@ -1 +1 @@
+-old
++new
+"""
+
+
+def test_the_agent_reads_the_diff_without_generated_files():
+    from corral.pr import trim_diff
+
+    text = trim_diff(DIFF, max_bytes=10_000)
+    assert "+x = 2" in text and "+new" not in text  # the source's change, not the lockfile's
+    assert "left out: 1 generated file (uv.lock)" in text
+
+
+def test_a_huge_diff_is_cut_and_says_so():
+    from corral.pr import trim_diff
+
+    text = trim_diff(DIFF, max_bytes=60)
+    assert len(text.encode()) < 200 and "cut: the diff is longer" in text
+
+
+def test_the_prompt_asks_for_a_structural_overview_not_nitpicks():
+    from corral.pr import explain_prompt
+
+    prompt = explain_prompt("me/shop", "12", "Faster checkout")
+    assert "me/shop#12" in prompt and "Faster checkout" in prompt
+    for asked in ("what it changes", "where the risk is", "read first"):
+        assert asked in prompt
+    assert "not a line-by-line review" in prompt
