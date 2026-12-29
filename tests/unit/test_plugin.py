@@ -75,3 +75,12 @@ def test_update_and_uninstall():
 def test_sessions_without_events_are_listed():
     a, b = SimpleNamespace(session_id="a"), SimpleNamespace(session_id="b")
     assert plugin.not_reporting([a, b], lambda sid: {"event": "Stop"} if sid == "a" else None) == [b]
+
+
+def test_the_plugin_guards_every_bash_command_against_committing_review_comments():
+    import json
+    from pathlib import Path
+
+    hooks = json.loads((Path(__file__).resolve().parents[2] / "plugin/hooks/hooks.json").read_text())["hooks"]
+    bash = [h for entry in hooks["PreToolUse"] if entry.get("matcher") == "Bash" for h in entry["hooks"]]
+    assert any(h["command"].endswith('/hooks/guard.sh"') for h in bash)

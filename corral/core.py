@@ -649,6 +649,41 @@ def request_rename(pane_id: str, name: str) -> None:
         ui["renames"][pane_id] = name
 
 
+def send_to_agent(pane_id: str, text: str) -> None:
+    """Give this agent a message as soon as it's idle with an empty prompt (see deliver)."""
+    with store.update() as ui:
+        ui.setdefault("to_agent", {})[pane_id] = text
+
+
+def deliver(world: World) -> None:
+    """Paste waiting messages into agents that are idle with an empty prompt box, and send.
+    Pasted (not typed), so a message of several lines arrives as one."""
+    waiting = dict(world.ui.get("to_agent") or {})
+    done = []
+    for pane_id, text in waiting.items():
+        s = world.by_pane(pane_id)
+        if s is None:
+            if not any(p.id == pane_id for p in world.panes):
+                done.append(pane_id)  # that agent is gone
+            continue
+        if (
+            s.status not in ("idle", "shell")
+            or s.state == PERMISSION
+            or not input_is_empty(tmux.capture(pane_id))
+        ):
+            continue
+        buffer = f"corral-{pane_id.lstrip('%')}"
+        tmux.run("load-buffer", "-b", buffer, "-", input=text)
+        tmux.run("paste-buffer", "-p", "-d", "-b", buffer, "-t", pane_id)
+        time.sleep(0.15)
+        tmux.run("send-keys", "-t", pane_id, "Enter")
+        done.append(pane_id)
+    if done:
+        with store.update() as ui:
+            for pane_id in done:
+                ui.setdefault("to_agent", {}).pop(pane_id, None)
+
+
 def apply_renames(world: World) -> None:
     """Type `/rename <name>` into sessions that are idle with an empty prompt box."""
     pending = dict(world.ui["renames"])

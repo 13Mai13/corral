@@ -41,3 +41,32 @@ def test_git_is_asked_at_most_every_10_seconds_per_folder(repo):
     (repo / "app.py").write_text("changed\n")
     assert git_state(str(repo), now=1005) == GitState("main", False)  # cached: at most 10 s old
     assert git_state(str(repo), now=1011) == GitState("main", True)  # refreshed
+
+
+def test_a_sessions_changes_are_its_branch_its_edits_and_its_new_files(repo):
+    from corral.gitstate import changed_files
+
+    (repo / "untouched.py").write_text("# TOAGENT: not part of this work\n")
+    (repo / "edited.py").write_text("x = 1\n")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
+    git(repo, "switch", "-q", "-c", "feature")
+    (repo / "committed.py").write_text("y = 2\n")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "on the branch")
+    (repo / "edited.py").write_text("x = 2\n")  # not committed yet
+    (repo / "brand_new.py").write_text("z = 3\n")  # not even added
+    assert changed_files(str(repo)) == ["brand_new.py", "committed.py", "edited.py"]  # from the repo's root
+
+
+def test_on_the_main_branch_only_uncommitted_and_new_files_count(repo):
+    from corral.gitstate import changed_files
+
+    (repo / "new.py").write_text("a = 1\n")
+    assert changed_files(str(repo)) == ["new.py"]
+
+
+def test_outside_a_repo_nothing_counts(tmp_path):
+    from corral.gitstate import changed_files
+
+    assert changed_files(str(tmp_path)) == []

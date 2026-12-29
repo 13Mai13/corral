@@ -19,6 +19,8 @@ def _empty() -> dict[str, Any]:
     return {
         "seen": {},
         "renames": {},
+        "to_agent": {},
+        "guarded": {},  # repo → whether the TOAGENT: pre-commit hook went in (see review.guard)  # pane → a message waiting for that agent's prompt to be free
         "previous": None,
         "notified": {},
         "open": [],

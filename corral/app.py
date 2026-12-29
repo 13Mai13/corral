@@ -16,7 +16,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
-from . import attention, config, core, friendly, github, gitstate, keys, paths, recover, store, tmux
+from . import attention, config, core, friendly, github, gitstate, keys, paths, recover, review, store, tmux
 from .cost import CostTracker
 from .gitstate import label
 from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key, tags
@@ -290,6 +290,8 @@ class Rows(Static):
         if self.search and self.is_match(s):
             name_style = (name_style + " underline").strip()
         l1.append(name, style=name_style)
+        if comments := len(review.cached(s.cwd)):
+            l1.append(f" 💬 {comments}", style="bold magenta")
         l1.pad_right(w - l1.cell_len)
         l1.truncate(w)
         l2 = Text(style=row_style)
@@ -455,6 +457,7 @@ HELP = """\
  c          clone: new agent, same folder
  m          mark (x, R act on all marked)
  t          note (#words are tags)
+ a          send TOAGENT: comments to the agent
  D          do not disturb for an hour / end
  < >        narrower / wider sidebar
  d          compact / expanded rows
@@ -581,6 +584,7 @@ class Sidebar(App):
         custom = keys.load()
         self.keymap = custom.sidebar
         self.settings = config.load()
+        review.remember_marker(self.settings.review.marker)
         bad = [name for name, problems in (("keys.toml", custom.problems), ("config.toml", self.settings.problems))
                if problems]  # fmt: skip
         if bad:
@@ -625,6 +629,7 @@ class Sidebar(App):
         self._mark_seen(w)
         self._record_open(w)
         core.apply_renames(w)
+        core.deliver(w)
         st = w.stage
         stage_s = w.by_pane(st.id) if st else None
         core.set_stage_title(stage_s.display_name if stage_s else "")
@@ -730,6 +735,7 @@ class Sidebar(App):
         try:
             for cwd in folders:
                 gitstate.git_state(cwd)
+                review.scan(cwd, self.settings.review.marker)  # TOAGENT: comments in its changes
         finally:
             self.git_busy = False
 
@@ -1064,6 +1070,29 @@ class Sidebar(App):
         core.set_quiet(None if quiet else 60)
         self.flash("notifications on" if quiet else "🔕 quiet for an hour · D to end it")
         self.tick()
+
+    def do_review(self) -> None:
+        """Send the session's TOAGENT: comments to its agent, after showing what will go."""
+        s = self.rows.current
+        if not s:
+            return
+        marker = self.settings.review.marker
+        found = review.scan(s.cwd, marker)
+        if not found:
+            self.flash(f"no {marker} comments in this session's changes")
+            return
+        pane, name = s.pane_id, s.display_name
+        listed = "\n".join(f"{c.path}:{c.line}\n  {c.text}" for c in found[:4])
+        more = f"\n…and {len(found) - 4} more" if len(found) > 4 else ""
+        n = len(found)
+
+        def done(yes: bool | None) -> None:
+            if yes:
+                core.send_to_agent(pane, review.message(found, marker))
+                self.flash(f"💬 sent to “{name}” when its prompt is free")
+
+        question = f"Send {n} comment{'s' * (n != 1)} to “{name}”?\n{listed}{more}\n"
+        self.push_screen(Confirm(question, yes="send", danger=False), done)
 
     def do_note(self) -> None:
         s = self.rows.current

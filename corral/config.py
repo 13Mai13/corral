@@ -12,6 +12,9 @@ skipped, listed in `problems`, and shown by `corral doctor`.
 
     [agents]
     stuck_after = 10         # minutes working with no activity before "may be stuck"; 0: off
+
+    [review]
+    marker = "TOAGENT:"      # in a code comment: a review comment for the session's agent
 """
 
 import os
@@ -42,9 +45,15 @@ class Agents:
 
 
 @dataclass
+class Review:
+    marker: str = "TOAGENT:"  # in a code comment: a review comment for the session's agent
+
+
+@dataclass
 class Config:
     notifications: Notifications = field(default_factory=Notifications)
     agents: Agents = field(default_factory=Agents)
+    review: Review = field(default_factory=Review)
     problems: list[str] = field(default_factory=list)
 
 
@@ -89,6 +98,21 @@ def _agents(table: object, problems: list[str]) -> Agents:
     return a
 
 
+def _review(table: object, problems: list[str]) -> Review:
+    r = Review()
+    if not isinstance(table, dict):
+        problems.append("[review] should be a table")
+        return r
+    for name, value in table.items():
+        if name != "marker":
+            problems.append(f"review: no setting called {name}")
+        elif isinstance(value, str) and value.strip():
+            r.marker = value.strip()
+        else:
+            problems.append('review.marker should be some text, like "TOAGENT:"')
+    return r
+
+
 def load(path: Path | None = None) -> Config:
     c = Config()
     try:
@@ -103,6 +127,8 @@ def load(path: Path | None = None) -> Config:
             c.notifications = _notifications(value, c.problems)
         elif table == "agents":
             c.agents = _agents(value, c.problems)
+        elif table == "review":
+            c.review = _review(value, c.problems)
         else:
             c.problems.append(f"unknown table [{table}]")
     return c

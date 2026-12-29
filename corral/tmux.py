@@ -37,8 +37,8 @@ class Pane:
 QUERIES = {"list-panes", "list-windows", "list-sessions", "display-message", "show-options", "has-session"}
 
 
-def run(*args: str, check: bool = False) -> str:
-    res = subprocess.run(["tmux", *args], capture_output=True, text=True)
+def run(*args: str, check: bool = False, input: str | None = None) -> str:
+    res = subprocess.run(["tmux", *args], capture_output=True, text=True, input=input)
     if res.returncode != 0 or (args and args[0] not in QUERIES):
         debug.log("tmux", args=list(args), code=res.returncode, err=res.stderr.strip()[:300])
     if check and res.returncode != 0:

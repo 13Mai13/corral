@@ -30,6 +30,7 @@ the stage, so the sidebar never moves.
 
   The folder shows its git branch when it isn't `main`/`master`, and `*` for uncommitted changes: `shop:fix-login*`. Each row also says for how long: `working 3m`, `asks 40s`, `done 12m`, `idle 2h`. Waiting rows are highlighted, not moved.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
+- **Review the agent's code where you read it.** Put a comment on a line or block you want changed, starting with `TOAGENT:` (`# TOAGENT: use a dataclass here`, in any comment syntax). The session's row shows `💬 2`; `a` shows what will be sent and, on `y`, hands the comments to that agent, with the code they sit on, once its prompt is free. **They are never committed:** corral's plugin stops the agent from committing a marker line, and a git `pre-commit` hook in each repo with comments stops anyone's commit (a hook you already had still runs; repos that keep hooks elsewhere, like husky, are left alone and `corral doctor` says so; `corral uninstall` takes the hooks out).
 - **Done or blocked in the background? You hear about it.** When an agent that isn't on the stage finishes, you get a desktop notification (`✅ api finished`). When one asks for permission, you hear about it right away, with what it asks (`🔴 api needs you · Claude needs your permission to use Bash`). The one on stage doesn't notify: you're watching it. With [`terminal-notifier`](https://github.com/julienXX/terminal-notifier) installed (`brew install terminal-notifier`), clicking a notification opens that session.
 - **Today's spend.** The header shows `$spent / $cap` with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
 - **New sessions.** `n` opens a picker of your recent Claude folders (plus the subfolders of `CORRAL_PROJECT_DIRS`). To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.
@@ -124,6 +125,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Shift+R` | restart the agent (asks first): it stops and resumes the same conversation, in the same place |
 | `d` | compact rows (one line per session: number, icon, name, state) or expanded; remembered |
 | `t` | a one-line note on the session, shown under its row; `#words` in it are tags, and `/` finds them (`/#blocked`) |
+| `a` | send this session's `TOAGENT:` review comments to its agent (shows them first) |
 | `Shift+D` | do not disturb for an hour (`🔕 quiet until 15:30`), or end it. Nothing is lost: what happened meanwhile comes as one notification when it ends. `corral-ctl dnd 30` / `dnd off` from a script |
 | `<` `>` | narrower / wider sidebar. Dragging the border with the mouse works too; corral keeps the width you choose, also after the terminal resizes |
 | `m` | mark the session (`✓`); with marks, `x` closes and `Shift+R` restarts all of them after one question; `Esc` clears the marks |
@@ -178,7 +180,7 @@ zoom = "M-m"
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
 `prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `preview`, `group`, `pin`,
-`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `quit`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
+`filter`, `sort`, `restart`, `clone`, `mark`, `note`, `review`, `quit`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 
 If a key you pick already belonged to another action, it moves to yours. `corral doctor` lists
@@ -290,6 +292,9 @@ mute = ["~/scratch"]     # agents in these folders (and below) never notify
 
 [agents]
 stuck_after = 10         # minutes working with no activity before "may be stuck"; 0: off
+
+[review]
+marker = "TOAGENT:"      # in a code comment: a review comment for the session's agent
 ```
 
 `corral doctor` lists anything in the file it couldn't use.

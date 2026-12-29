@@ -252,6 +252,27 @@ def check_config(p: Probe) -> Check:
     return Check("config", OK, f"{shown}" if paths.CONFIG_FILE.exists() else "the default settings")
 
 
+def check_review(p: Probe) -> Check:
+    """TOAGENT: comments must never be committed: corral's plugin stops the agent's commits; a
+    git pre-commit hook in each repo with comments stops everyone's."""
+    from . import store
+
+    guarded = store.load().get("guarded") or {}
+    home = str(p.home)
+    missing = {repo.replace(home, "~", 1): why for repo, why in guarded.items() if why != "installed"}
+    if not missing:
+        n = len(guarded)
+        where = f"in {n} repo{'s' * (n != 1)}" if n else "in each repo that gets some"
+        return Check("review guard", OK, f"TOAGENT: comments can't be committed ({where})")
+    listed = "; ".join(f"{repo}: {why.removeprefix('not installed: ')}" for repo, why in missing.items())
+    return Check(
+        "review guard",
+        WARN,
+        f"your own commits aren't checked for TOAGENT: comments in {listed}. The agent's are.",
+        "add a pre-commit check there that rejects staged lines containing the marker",
+    )
+
+
 def check_state(p: Probe) -> Check:
     if p.writable(paths.STATE_DIR):
         return Check("state folder", OK, str(paths.STATE_DIR).replace(str(p.home), "~"))
@@ -265,7 +286,7 @@ def check_state(p: Probe) -> Check:
 
 CHECKS = [
     check_tmux, check_claude, check_jq, check_plugin, check_hooks,
-    check_terminal, check_settings, check_keys, check_config, check_state, check_fzf, check_gh, check_notifier,
+    check_terminal, check_settings, check_keys, check_config, check_review, check_state, check_fzf, check_gh, check_notifier,
 ]  # fmt: skip
 
 

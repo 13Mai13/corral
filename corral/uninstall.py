@@ -6,7 +6,7 @@ Running Claude sessions are moved out of the corral tmux session into a plain on
 
 import shutil
 
-from . import core, launch, paths, plugin, tmux
+from . import core, launch, paths, plugin, review, tmux
 
 KEEP_SESSION = core.KEEP_SESSION  # where running sessions go
 
@@ -19,6 +19,7 @@ def plan(world: core.World) -> dict:
         "session_exists": bool(in_corral),
         "move": keep,  # running agents to move out
         "close": [p.id for p in in_corral if p.id not in keep],  # sidebar, placeholders, shells
+        "unguard": sorted(r for r, done in (world.ui.get("guarded") or {}).items() if done == "installed"),
     }
 
 
@@ -35,6 +36,11 @@ def describe(p: dict, keep_plugin: bool, keep_state: bool) -> str:
     if p["session_exists"]:
         lines.append(f"  · close the `{paths.TMUX_SESSION}` tmux session (sidebar and placeholders only)")
     lines.append("  · remove corral's Alt key bindings from tmux")
+    if p.get("unguard"):
+        n = len(p["unguard"])
+        lines.append(
+            f"  · take its TOAGENT: pre-commit hook out of {n} repo{'s' * (n != 1)} (a hook you had comes back)"
+        )
     if not keep_plugin:
         lines.append("  · uninstall the corral Claude Code plugin and its marketplace")
     if not keep_state:
@@ -51,6 +57,8 @@ def run(p: dict, keep_plugin: bool, keep_state: bool) -> int:
         launch.restore_bindings(_keys())  # yours come back; corral's are just unbound
         if p["session_exists"]:
             tmux.run("kill-session", "-t", f"={paths.TMUX_SESSION}")
+    for repo in p.get("unguard", []):
+        review.remove_git_guard(repo)
     if not keep_plugin and shutil.which("claude"):
         from .doctor import Probe
 
@@ -74,7 +82,11 @@ def main(argv: list[str]) -> int:
         print(USAGE)
         return 0
     keep_plugin, keep_state = "--keep-plugin" in argv, "--keep-state" in argv
-    p = plan(core.snapshot()) if shutil.which("tmux") else {"session_exists": False, "move": [], "close": []}
+    p = (
+        plan(core.snapshot())
+        if shutil.which("tmux")
+        else {"session_exists": False, "move": [], "close": [], "unguard": []}
+    )
     print(describe(p, keep_plugin, keep_state))
     if "--yes" not in argv:
         try:
