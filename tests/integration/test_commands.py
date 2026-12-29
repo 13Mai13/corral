@@ -268,3 +268,34 @@ def test_a_switch_right_as_the_sidebar_fills_the_stage_is_never_undone(command, 
     assert core.snapshot().stage.id == second.pane, "Alt+2 didn't put session 2 on stage"
     time.sleep(0.6)  # a few looks later
     assert core.snapshot().stage.id == second.pane, "Alt+2 was undone"
+
+
+SHOP_PR = {"title": "Faster checkout", "files": [
+    {"path": "uv.lock", "additions": 900, "deletions": 850},
+    {"path": "src/cart.py", "additions": 40, "deletions": 10},
+    {"path": "tests/test_cart.py", "additions": 60, "deletions": 0},
+]}  # fmt: skip
+
+
+def test_pr_shows_a_prs_shape_by_kind_of_file(command, fake_gh):
+    env = fake_gh([], prs={"12": SHOP_PR})
+    result = command("corral-ctl", "pr", "me/shop", "12", env=env)
+    assert result.returncode == 0
+    assert result.stdout.startswith("me/shop#12  Faster checkout")
+    assert "source         1 file     +40    -10" in result.stdout
+    assert result.stdout.index("── source") < result.stdout.index("── generated")
+
+
+def test_pr_says_so_when_it_cant_get_the_pr(command, fake_gh):
+    result = command("corral-ctl", "pr", "me/shop", "99", env=fake_gh([]))
+    assert result.returncode == 1 and "couldn't get me/shop#99" in result.stdout
+
+
+def test_ctrl_o_in_the_github_list_shows_a_prs_overview(command, fake_gh):
+    review = {"id": "1", "reason": "review_requested", "updated_at": "2026-12-20T10:00:00Z",
+              "repository": {"full_name": "me/shop"},
+              "subject": {"title": "Faster checkout", "type": "PullRequest",
+                          "url": "https://api.github.com/repos/me/shop/pulls/12"}}  # fmt: skip
+    env = {**fake_gh([review], prs={"12": SHOP_PR}), "FAKE_FZF_PICK": "1", "FAKE_FZF_KEY": "ctrl-o"}
+    result = command("corral-ctl", "github-popup", env=env, input="\n")
+    assert "me/shop#12  Faster checkout" in result.stdout and "── generated" in result.stdout

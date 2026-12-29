@@ -478,6 +478,7 @@ FAKE_GH = """#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0 ;;
   "api notifications"*) cat {data} ;;
+  "pr view") f="$(dirname {data})/pr-$3.json"; [ -f "$f" ] && cat "$f" || {{ echo "no pull requests found" >&2; exit 1; }} ;;
   *) exit 1 ;;
 esac
 """
@@ -488,11 +489,14 @@ def fake_gh(tmp_path):
     """A fake `gh`: logged in, and `gh api notifications` returns the given notifications.
     Returns the environment to start corral with (fake gh first on PATH, GitHub checks on)."""
 
-    def make(notifications: list[dict]) -> dict:
+    def make(notifications: list[dict], prs: dict | None = None) -> dict:
+        """`prs`: number → what `gh pr view <number> --json …` answers."""
         bin_dir = tmp_path / "gh-bin"
         bin_dir.mkdir(exist_ok=True)
         data = tmp_path / "notifications.json"
         data.write_text(json.dumps(notifications))
+        for number, answer in (prs or {}).items():
+            (tmp_path / f"pr-{number}.json").write_text(json.dumps(answer))
         script = bin_dir / "gh"
         script.write_text(FAKE_GH.format(data=shlex.quote(str(data))))
         script.chmod(0o755)

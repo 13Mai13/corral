@@ -207,24 +207,26 @@ def _github_popup() -> int:
     if fzf:
         res = subprocess.run(
             [fzf, "--prompt", "github> ", "--height", "100%", "--no-sort",
-             "--delimiter", "\t", "--with-nth", "2..", "--expect", "ctrl-s",
-             "--header", "Enter: open in browser · Ctrl-S: start a Claude session on it · Esc: close"],
+             "--delimiter", "\t", "--with-nth", "2..", "--expect", "ctrl-s,ctrl-o",
+             "--header", "Enter: open in browser · Ctrl-O: PR overview · Ctrl-S: start a Claude session on it · Esc: close"],
             input="\n".join(f"{k}\t{label}" for k, label in rows),
             stdout=subprocess.PIPE, text=True,
         )  # fmt: skip
         lines = res.stdout.splitlines()
         if len(lines) >= 2:
-            action = "session" if lines[0] == "ctrl-s" else "open"
+            action = {"ctrl-s": "session", "ctrl-o": "overview"}.get(lines[0], "open")
             key = lines[1].split("\t", 1)[0]
     else:
         for n, (_, label) in enumerate(rows, 1):
             print(f"{n:>3}  {label}")
         try:
-            pick = input("\nNumber to open (s3 = start a Claude session on 3, Enter to close): ").strip()
+            pick = input(
+                "\nNumber to open (o3 = PR overview of 3, s3 = start a Claude session on 3, Enter to close): "
+            ).strip()
         except (EOFError, KeyboardInterrupt):
             pick = ""
-        if pick.startswith("s"):
-            action, pick = "session", pick[1:]
+        if pick[:1] in ("s", "o"):
+            action, pick = {"s": "session", "o": "overview"}[pick[0]], pick[1:]
         if pick.isdigit() and 0 < int(pick) <= len(rows):
             key = rows[int(pick) - 1][0]
     item = next((i for i in items if i.id == key), None)
@@ -236,6 +238,12 @@ def _github_popup() -> int:
     if action == "open":
         github.open_in_browser(item.url)
         return 0
+    if action == "overview":
+        if item.kind != "PullRequest" or not item.number:
+            print(f"\n  {item.ref} isn't a pull request: no overview.")
+            time.sleep(2)
+            return 1
+        return _pr(item.repo, item.number)
     clone = github.find_clone(item.repo, core.recent_dirs())
     if not clone:
         print(f"\n  No local clone of {item.repo} found among your recent folders.")
@@ -319,6 +327,26 @@ def _short_status() -> int:
     return 0
 
 
+def _pr(repo: str, number: str) -> int:
+    """A PR's shape: changed lines by kind of file, then its files by kind. In a terminal,
+    in a pager (q closes it)."""
+    from . import pr
+
+    if sys.stdout.isatty():
+        print("checking GitHub…", end="\r", flush=True)
+    got = pr.fetch(repo, number)
+    if got is None:
+        print(f"\r\033[K  couldn't get {repo}#{number} (is gh logged in, and can it see that repo?)")
+        return 1
+    text = pr.overview(repo, number, *got)
+    pager = shutil.which("less")
+    if sys.stdout.isatty() and pager:
+        subprocess.run([pager, "-R", "-S", "-+F"], input=text, text=True)
+    else:
+        print(text)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="corral-ctl")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -328,6 +356,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("step", type=int)
     dnd = sub.add_parser("dnd")  # do not disturb: for N minutes, or off
     dnd.add_argument("minutes")
+    prp = sub.add_parser("pr")  # a PR's shape before its diff
+    prp.add_argument("repo")
+    prp.add_argument("number")
     sh = sub.add_parser("show")  # what clicking a notification runs
     sh.add_argument("pane")
     pv = sub.add_parser("preview")
@@ -367,6 +398,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "stop":
         core.stop()
         return 0
+    if args.cmd == "pr":
+        return _pr(args.repo, args.number)
     if args.cmd == "status":
         return _short_status() if args.short else _status()
     if args.cmd == "dnd":
