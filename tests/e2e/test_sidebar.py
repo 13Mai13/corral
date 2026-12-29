@@ -562,7 +562,9 @@ def test_find_matches_tags_in_notes(corral_app, agents, project, wait_for):
     wait_for(lambda: "#blocked" in app.screen(), what="the note")
     app.press("k", "k")  # move the cursor away from charlie
     find(app, "#blocked", wait_for)
-    app.press("Enter", "x")
+    app.press("Enter")
+    wait_for(lambda: not any(line.startswith("/") for line in app.screen().splitlines()), what="find closed")
+    app.press("x")
     wait_for(lambda: "Close “charlie”?" in app.screen(), what="find to land on charlie")
 
 
@@ -826,13 +828,15 @@ def test_with_fifty_sessions_the_sidebar_still_answers_keys_quickly(corral_app, 
     app = corral_app()
     many(50)
     wait_for(lambda: "session 0" in app.screen(), timeout=15, what="the list")
-    time.sleep(1.2)  # a look after the last session file was written, so all 50 are listed
+    ticks(4)  # a look after the last session file was written, so all 50 are listed
+    find(app, "session 49", wait_for)
     start = time.time()
-    app.press("/")
-    tmux_type(app, "session 49")
-    app.press("Enter", "x")  # x asks about the session under the cursor
-    wait_for(lambda: "Close “session 49”?" in app.screen(), what="find to land on the 50th")
-    assert time.time() - start < 5  # typing included (0.15 s per key)
+    app.press("Enter")
+    wait_for(lambda: not any(line.startswith("/") for line in app.screen().splitlines()), what="find closed")
+    app.press("x")  # x asks about the session under the cursor
+    wait_for(lambda: "Close “session" in app.screen(), what="the question")
+    assert "Close “session 49”?" in app.screen(), "find didn't land on the 50th"
+    assert time.time() - start < 2  # the sidebar's answers, key presses included
     app.press("n")
 
 
