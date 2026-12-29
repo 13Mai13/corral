@@ -234,6 +234,22 @@ If you use one of them, an issue or pull request saying it works (or doesn't) is
 - **Status.** The sidebar combines the busy/idle flag from that file with the plugin's latest hook event and the last time that session was on the stage while you were attached.
 - **Spend** is calculated, not fetched. Every assistant message in every transcript since **UTC midnight** is priced at Anthropic's API list prices, including subagents, `claude -p` runs and closed sessions. It covers input, output, 5-minute and 1-hour cache writes, cache reads, fast mode and web searches. Messages written to the transcript more than once are counted once. Files are read incrementally, so a refresh takes milliseconds.
 
+### What corral reads, stores and sends
+
+Everything stays on your machine, except the GitHub check you can turn off.
+
+**Reads** (never writes):
+- `~/.claude/sessions/` (which Claude sessions run, their folder, name and status), `~/.claude/projects/` (transcripts: the title, when there was activity, and token counts for the spend; no message text is kept) and `~/.claude/history.jsonl` (recent folders, for the new-session picker). `CLAUDE_CONFIG_DIR` moves these.
+- `~/.config/corral/keys.toml` and `config.toml`, if you made them.
+- A pane's screen (tmux capture), only to show a preview (`v`) and to check that a prompt is empty before renaming. Not stored.
+
+**Stores**, in `~/.local/state/corral/` (`CORRAL_STATE` moves it):
+- `ui.json`: the sidebar's state: order, pins, notes, names you gave, filters, when you last looked at each session, held notifications, and the GitHub items it found (titles and links).
+- `events/`: the latest hook event per session, from the plugin: which event, the tool's name, and the first 120 characters of what it runs or touches (a command, a file path). Deleted when the session ends.
+- `crash.log` when something breaks, and `debug.jsonl` only with `CORRAL_DEBUG=1`.
+
+**Sends**: nothing, except `gh api notifications` through your own `gh` login every 15 minutes when GitHub notifications are on (`CORRAL_GH_POLL=0` turns them off), plus marking an item read if you set `CORRAL_GH_MARK_READ`. Desktop notifications are local. No telemetry, no analytics.
+
 ### What the $ number is and isn't
 
 It only counts Claude Code on **this machine**. If your API key is also used by

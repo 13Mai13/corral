@@ -1,6 +1,7 @@
 """corral's commands run as real processes against an isolated tmux server."""
 
 import os
+import time
 
 import pytest
 
@@ -254,3 +255,16 @@ def test_doctor_report_has_counts_but_no_session_names_or_folders(command, agent
     assert "sessions: 1 (idle 1)" in result.stdout and "| tmux |" in result.stdout
     assert "secret" not in result.stdout
     assert os.path.expanduser("~") not in result.stdout
+
+
+@pytest.mark.parametrize("attempt", range(5))
+def test_a_switch_right_as_the_sidebar_fills_the_stage_is_never_undone(command, agents, project, attempt):
+    """Alt+2 just as the sidebar is filling the empty stage: its look is then out of date, and
+    it used to swap the placeholder back over session 2. Looks 4x a second, to hit it."""
+    command("corral", "--no-attach", env={**os.environ, "CORRAL_TICK": "0.25"})
+    agents.start("first", cwd=project("a"))
+    second = agents.start("second", cwd=project("b"))
+    command("corral-ctl", "goto", "2")
+    assert core.snapshot().stage.id == second.pane, "Alt+2 didn't put session 2 on stage"
+    time.sleep(0.6)  # a few looks later
+    assert core.snapshot().stage.id == second.pane, "Alt+2 was undone"
