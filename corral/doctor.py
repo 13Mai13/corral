@@ -320,7 +320,80 @@ def render(checks: list[Check], color: bool = True) -> str:
     return "\n".join(lines)
 
 
+def sanitize(text: str, home: str, user: str) -> str:
+    """Your home folder becomes ~ and your username <user>: safe to paste publicly."""
+    text = text.replace(home, "~") if home else text
+    return text.replace(user, "<user>") if user and len(user) > 1 else text
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def report(checks: list[Check], facts: dict[str, str], sessions: dict[str, int], home: str, user: str) -> str:
+    """A markdown report for a GitHub issue: versions, every check, session counts. No session
+    names, folders or transcript content; home folder and username removed."""
+    marks = {OK: "✓", WARN: "!", FAIL: "✗", INFO: "·"}
+    n = sum(sessions.values())
+    counts = ", ".join(f"{state} {k}" for state, k in sessions.items() if k)
+    lines = [
+        "<details><summary>corral doctor --report</summary>",
+        "",
+        "| | |",
+        "| --- | --- |",
+        *(f"| {k} | {v} |" for k, v in facts.items()),
+        "",
+        "| check | result | fix |",
+        "| --- | --- | --- |",
+        *(f"| {marks[c.status]} {c.name} | {_cell(c.detail)} | {_cell(c.fix)} |" for c in checks),
+        "",
+        f"sessions: {n}" + (f" ({counts})" if counts else ""),
+        "",
+        "</details>",
+    ]
+    return sanitize("\n".join(lines), home, user)
+
+
+def _facts() -> dict[str, str]:
+    import platform
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        mine = version("corral-agents")
+    except PackageNotFoundError:
+        mine = "unknown"
+    tmux = (
+        subprocess.run(["tmux", "-V"], capture_output=True, text=True).stdout.strip()
+        if shutil.which("tmux")
+        else "missing"
+    )
+    mac = platform.mac_ver()[0]
+    return {
+        "corral": mine,
+        "python": platform.python_version(),
+        "os": f"macOS {mac}" if mac else f"{platform.system()} {platform.release()}",
+        "tmux": tmux or "unknown",
+        "terminal": os.environ.get("TERM_PROGRAM") or os.environ.get("TERM") or "unknown",
+    }
+
+
+def _session_counts() -> dict[str, int]:
+    if not shutil.which("tmux"):
+        return {}
+    from . import core
+
+    counts: dict[str, int] = {}
+    for s in core.snapshot().sessions:
+        counts[s.state] = counts.get(s.state, 0) + 1
+    return counts
+
+
 def main(argv: list[str] | None = None) -> int:
     checks = run_checks()
+    if argv and "--report" in argv:
+        home = os.path.expanduser("~")
+        print(report(checks, _facts(), _session_counts(), home, os.path.basename(home)))
+        print("\nPaste the lines above into your issue. They hold no session names, folders or transcripts.")
+        return 0
     print(render(checks, color=sys.stdout.isatty()))
     return 1 if any(c.status == FAIL for c in checks) else 0
