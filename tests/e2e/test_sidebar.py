@@ -766,3 +766,16 @@ def test_shift_q_stops_corral_after_asking_and_agents_keep_running(
         lambda: "corral" not in tmux("list-sessions", "-F", "#{session_name}").split(), what="corral closed"
     )
     assert agent.pane in tmux("list-panes", "-s", "-t", "claude", "-F", "#{pane_id}").split()
+
+
+def test_with_fifty_sessions_the_sidebar_still_answers_keys_quickly(corral_app, many, wait_for):
+    app = corral_app()
+    many(50)
+    wait_for(lambda: "session 0" in app.screen(), timeout=15, what="the list")
+    start = time.time()
+    app.press("/")
+    tmux_type(app, "session 49")
+    app.press("Enter", "x")  # x asks about the session under the cursor
+    wait_for(lambda: "Close “session 49”?" in app.screen(), what="find to land on the 50th")
+    assert time.time() - start < 5  # typing included (0.15 s per key)
+    app.press("n")
