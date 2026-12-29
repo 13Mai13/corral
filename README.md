@@ -158,7 +158,7 @@ Anywhere in corral, one modifier (`Alt`) plus a thumb or home-row key:
 These skip the `Alt` keys Claude's own prompt uses (`Alt+b`/`Alt+f`/`Alt+d` word moves,
 `Alt+Enter` newline). In full screen, `Alt+Tab`, `Alt+.`/`Alt+,` and `Alt+1`…`9` keep you
 full screen, and `Alt+Space` brings the sidebar back. The `Alt` keys only apply inside the corral
-session. In any other tmux session they behave as before. On macOS, your terminal has to send
+session. In any other tmux session they behave as before: if your own `~/.tmux.conf` binds one of them, that binding still works there, and `corral uninstall` puts it back. On macOS, your terminal has to send
 Option as `Alt`; see [Terminals](#terminals).
 
 ### Your own keys

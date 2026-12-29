@@ -47,8 +47,7 @@ def describe(p: dict, keep_plugin: bool, keep_state: bool) -> str:
 
 def run(p: dict, keep_plugin: bool, keep_state: bool) -> int:
     core.release(p["move"])
-    for key in _keys():
-        tmux.run("unbind", "-n", key)
+    launch.restore_bindings(_keys())  # yours come back; corral's are just unbound
     if p["session_exists"]:
         tmux.run("kill-session", "-t", f"={paths.TMUX_SESSION}")
     if not keep_plugin and shutil.which("claude"):

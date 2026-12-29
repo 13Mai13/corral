@@ -1,0 +1,1 @@
+**Your own Alt key bindings keep working:** if your `~/.tmux.conf` binds a key corral uses (like `Alt+Space`), it still does your thing outside the corral session, and `corral uninstall` restores it. Before, corral replaced it. Tested with other prefix, index, mouse and status settings too.
