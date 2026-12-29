@@ -250,6 +250,7 @@ Set these as environment variables before running `corral`:
 | `CORRAL_WIDTH` | `34` | sidebar width in columns |
 | `CORRAL_SESSION` | `corral` | tmux session name |
 | `CORRAL_STATE` | `~/.local/state/corral` | where events and sidebar state live |
+| `CORRAL_DEBUG` | unset | set to `1` to log every tmux command corral runs and every session file it skips (and why) to `debug.jsonl` in the state folder. Local only; capped at 5 MB |
 | `CORRAL_NO_ADOPT` | unset | set to never move in agents from detached tmux sessions, and never ask |
 | `CORRAL_GH_POLL` | `900` | seconds between GitHub checks (`0` turns them off; also off without `gh`) |
 | `CORRAL_GH_REPOS` | unset | only these repos, comma-separated, wildcards allowed (e.g. `me/corral,my-org/*`) |

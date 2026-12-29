@@ -450,3 +450,30 @@ def test_a_pane_you_split_off_the_stage_by_hand_gets_its_own_window(corral, agen
     assert extra in [p.id for p in w.panes]  # kept, not killed
     core.goto(core.snapshot(), two.pane)  # and switching still works
     assert core.snapshot().stage.id == two.pane
+
+
+def test_with_corral_debug_pane_moves_and_skipped_sessions_are_logged(corral, agents, project, monkeypatch):
+    import json
+    import subprocess
+
+    monkeypatch.setenv("CORRAL_DEBUG", "1")
+    log = paths.STATE_DIR / "debug.jsonl"
+    log.unlink(missing_ok=True)
+    one = agents.start("one", cwd=project("a"))
+    core.goto(core.snapshot(), one.pane)
+    newcomer = subprocess.Popen(["sleep", "60"])
+    try:
+        (paths.SESSIONS_DIR / f"{newcomer.pid}.json").write_text(json.dumps({
+            "pid": newcomer.pid, "sessionId": "gone", "startedAt": int((time.time() - 3600) * 1000),
+        }))  # fmt: skip
+        core.snapshot()
+    finally:
+        newcomer.kill()
+        (paths.SESSIONS_DIR / f"{newcomer.pid}.json").unlink(missing_ok=True)
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    moves = [e for e in entries if e["what"] == "tmux" and e["args"][0] in ("join-pane", "swap-pane")]
+    assert moves and one.pane in moves[0]["args"] and moves[0]["code"] == 0
+    assert any(e["what"] == "skip" and e["pid"] == newcomer.pid and e["why"] == "pid reused" for e in entries)
+    assert not any(
+        e["what"] == "tmux" and e["args"][0] == "list-panes" for e in entries
+    )  # no once-a-second noise

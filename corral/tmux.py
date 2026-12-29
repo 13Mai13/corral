@@ -1,6 +1,8 @@
 import subprocess
 from dataclasses import dataclass
 
+from . import debug
+
 FIELDS = [
     "pane_id",
     "pane_pid",
@@ -31,8 +33,14 @@ class Pane:
     in_main: bool  # pane sits in the corral main window
 
 
+# Asked every second; logged only when they fail, so the debug log stays readable.
+QUERIES = {"list-panes", "list-windows", "list-sessions", "display-message", "show-options", "has-session"}
+
+
 def run(*args: str, check: bool = False) -> str:
     res = subprocess.run(["tmux", *args], capture_output=True, text=True)
+    if res.returncode != 0 or (args and args[0] not in QUERIES):
+        debug.log("tmux", args=list(args), code=res.returncode, err=res.stderr.strip()[:300])
     if check and res.returncode != 0:
         raise RuntimeError(f"tmux {' '.join(args)}: {res.stderr.strip()}")
     return res.stdout
