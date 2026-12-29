@@ -85,6 +85,7 @@ os.environ.update(
     TMUX_TMPDIR=str(TMUX_DIR),
     CORRAL_NO_ADOPT="1",
     CORRAL_GH_POLL="0",
+    CORRAL_TICK="0.25",  # the sidebar looks 4x a second: waits for the screen end sooner
     PATH=f"{BIN}{os.pathsep}{os.environ.get('PATH', '')}",
     SHELL="/bin/sh",  # new sessions start through $SHELL -lc; keep the developer's shell config out
 )
@@ -219,12 +220,26 @@ def clean_world(request):
     if not (request.node.get_closest_marker("integration") or request.node.get_closest_marker("e2e")):
         yield
         return
-    tmux("kill-server")
+    kill_tmux_server()
     for d in (paths.SESSIONS_DIR, paths.PROJECTS_DIR, paths.STATE_DIR):
         d.mkdir(parents=True, exist_ok=True)
         _wipe(d)
     yield
+    kill_tmux_server()
+
+
+def kill_tmux_server() -> None:
+    """Stop the test tmux server and wait until its process is gone: kill-server returns while
+    it is still exiting, and a test starting a server in that moment would talk to the old one."""
+    pid = tmux("display-message", "-p", "#{pid}")  # empty when no server is running
     tmux("kill-server")
+    end = time.time() + 5
+    while pid.isdigit() and time.time() < end:
+        try:
+            os.kill(int(pid), 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.02)
 
 
 @pytest.fixture

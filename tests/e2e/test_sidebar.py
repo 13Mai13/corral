@@ -8,9 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from corral import core
+from corral import core, paths
 
 pytestmark = pytest.mark.e2e
+
+
+def ticks(n: int) -> None:
+    """Wait for n of the sidebar's looks (CORRAL_TICK apart; the test world makes them quick)."""
+    time.sleep(n * paths.TICK)
 
 
 def stage(wait_for, pane, what):
@@ -22,8 +27,10 @@ def test_the_sidebar_lists_sessions_and_space_opens_the_selected_one(corral_app,
     first = agents.start("first", cwd=project("a"))
     second = agents.start("second", cwd=project("b"))
     wait_for(lambda: "first" in app.screen() and "second" in app.screen(), what="both sessions listed")
-    stage(wait_for, second.pane, "corral to put the most recent session on stage")
-    app.press("Space")  # the cursor starts on row 1: "first"
+    # (which one corral puts on stage first depends on timing; test_core covers that rule)
+    app.press("j", "Space")
+    stage(wait_for, second.pane, "Space to open the second session")
+    app.press("k", "Space")
     stage(wait_for, first.pane, "Space to open the first session")
 
 
@@ -66,7 +73,7 @@ def test_after_a_reboot_corral_offers_to_reopen_everything_in_order(
     app = corral_app(env=env)
     ids = [agents.start(name, cwd=project(name)).session_id for name in ("api", "web", "docs")]
     wait_for(lambda: all(n in app.screen() for n in ("api", "web", "docs")), what="all three listed")
-    time.sleep(1.5)  # the sidebar saves what's open on its next tick
+    ticks(4)  # the sidebar saves what's open on its next tick
 
     tmux("kill-server")  # the machine reboots: tmux and every agent are gone
     wait_for(lambda: not core.snapshot().sessions, what="the agents to be gone")
@@ -152,7 +159,7 @@ def test_the_sidebar_keeps_its_width_when_the_window_is_resized(corral_app, agen
     tmux(
         "resize-window", "-t", "corral:main", "-x", "12"
     )  # a terminal that starts tiny (e.g. a web terminal)…
-    time.sleep(1.5)
+    ticks(4)
     tmux("resize-window", "-t", "corral:main", "-x", "120")  # …then grows to its real size
     wait_for(
         lambda: core.snapshot().sidebar.width == paths.SIDEBAR_WIDTH, what="the sidebar back at its width"
@@ -165,7 +172,7 @@ def test_full_screen_stays_full_screen_while_the_sidebar_ticks(corral_app, agent
     stage(wait_for, agent.pane, "the agent on stage")
     tmux("resize-window", "-t", "corral:main", "-x", "120")
     core.zoom(core.snapshot(), on=True)
-    time.sleep(2.5)  # a couple of sidebar ticks
+    ticks(6)  # a couple of sidebar ticks
     assert core.is_zoomed(core.snapshot().sidebar.window)
 
 
@@ -176,7 +183,7 @@ def test_full_screen_on_the_empty_stage_stays_full_screen(corral_app, tmux, wait
     )
     tmux("resize-window", "-t", "corral:main", "-x", "120")
     core.zoom(core.snapshot(), on=True)
-    time.sleep(2.5)  # a couple of sidebar ticks
+    ticks(6)  # a couple of sidebar ticks
     assert core.is_zoomed(core.snapshot().sidebar.window)
 
 
@@ -278,11 +285,13 @@ def test_a_slow_git_never_makes_the_sidebar_wait(corral_app, agents, project, wa
         d = project(name)
         subprocess.run(["git", "-C", str(d), "init", "-q"], check=True)
         repos.append(d)
-    app = corral_app(env={**os.environ, "PATH": f"{slow}{os.pathsep}{os.environ['PATH']}"})
+    app = corral_app(
+        env={**os.environ, "PATH": f"{slow}{os.pathsep}{os.environ['PATH']}", "CORRAL_GIT_CACHE": "1"}
+    )
     for i, d in enumerate(repos):
         agents.start(f"agent {i}", cwd=d)
     wait_for(lambda: "agent 2" in app.screen(), what="all three listed")
-    slowest, until = 0.0, time.time() + 12  # across a git refresh (the cache lasts 10 s)
+    slowest, until = 0.0, time.time() + 4  # across git refreshes (the cache lasts 1 s here)
     while time.time() < until:
         for key, answered in (
             ("x", lambda: "Close “agent 0”?" in app.screen()),  # keys the sidebar
@@ -468,13 +477,59 @@ def test_shift_r_restarts_all_the_marked_sessions(corral_app, agents, project, w
     wait_for(both_restarted, timeout=20, what="both on their own conversations, in new processes")
 
 
-def add_note(app, text, wait_for):
+def add_note(app, text, wait_for, on: str = ""):
     app.press("t")
-    wait_for(lambda: "Note for" in app.screen(), what="the note prompt")
-    for key in ("C-u",):  # start from an empty line
-        app.press(key)
-    tmux_type(app, text)
+    wait_for(lambda: f"Note for “{on}" in app.screen(), what=f"the note prompt for {on or 'the session'}")
+    type_into_prompt(app, text, wait_for)
     app.press("Enter")
+
+
+def prompt_text(app) -> str | None:
+    """What's typed in the open prompt's input box (drawn between ▊ and ▎), if one is open."""
+    for line in app.screen().splitlines():
+        if "▊" in line and "▎" in line:
+            inner = line.split("▊", 1)[1].rsplit("▎", 1)[0].strip()
+            if inner.strip("▔▁"):
+                return inner
+    return None
+
+
+def type_into_prompt(app, text, wait_for):
+    """Clear a prompt and type `text`, until it shows. A prompt takes a moment to get focus,
+    and keys sent before that are dropped (a person never types that fast; a busy test can).
+    A `~` typed last and then deleted proves the whole line arrived, even an empty one."""
+
+    def shows(seen: str | None) -> bool:  # a long line scrolls: the box shows its end
+        return bool(seen) and seen.endswith("~") and (text + "~").endswith(seen)
+
+    def typed():
+        app.press("C-u")
+        tmux_type(app, text + "~")
+        try:
+            return wait_for(lambda: shows(prompt_text(app)), timeout=1.5, what="the text in the prompt")
+        except AssertionError:
+            return False
+
+    wait_for(typed, timeout=10, what=f"{text!r} typed into the prompt")
+    app.press("BSpace")
+
+
+def find(app, text, wait_for):
+    """Open find (/) and type `text`, until the find line shows it (the line takes a moment to
+    get focus; keys sent before that are dropped)."""
+
+    def typed():
+        if not any(line.startswith("/") for line in app.screen().splitlines()):
+            app.press("/")
+        app.press("C-u")
+        tmux_type(app, text)
+        try:
+            return wait_for(lambda: any(line.startswith("/") and text in line for line in app.screen().splitlines()),
+                            timeout=1.5, what="the find line")  # fmt: skip
+        except AssertionError:
+            return False
+
+    wait_for(typed, timeout=10, what=f"find {text!r}")
 
 
 def tmux_type(app, text):
@@ -501,13 +556,15 @@ def test_find_matches_tags_in_notes(corral_app, agents, project, wait_for):
     for name in ("alpha", "bravo", "charlie"):
         agents.start(name, cwd=project(name))
     wait_for(lambda: "charlie" in app.screen(), what="all listed")
+    ticks(2)  # settled: the keys below move the cursor, not a list still filling in
     app.press("j", "j")
-    add_note(app, "needs a decision #blocked", wait_for)
+    add_note(app, "needs a decision #blocked", wait_for, on="charlie")
     wait_for(lambda: "#blocked" in app.screen(), what="the note")
     app.press("k", "k")  # move the cursor away from charlie
-    app.press("/")
-    tmux_type(app, "#blocked")
-    app.press("Enter", "x")
+    find(app, "#blocked", wait_for)
+    app.press("Enter")
+    wait_for(lambda: not any(line.startswith("/") for line in app.screen().splitlines()), what="find closed")
+    app.press("x")
     wait_for(lambda: "Close “charlie”?" in app.screen(), what="find to land on charlie")
 
 
@@ -527,8 +584,7 @@ def test_r_renames_the_selected_session(corral_app, agents, project, wait_for):
     wait_for(lambda: "untitled" in app.screen(), what="listed")
     app.press("r")
     wait_for(lambda: "Rename session" in app.screen(), what="the rename prompt")
-    app.press("C-u")  # clear the current name
-    tmux_type(app, "billing fix")
+    type_into_prompt(app, "billing fix", wait_for)
     app.press("Enter")
     wait_for(
         lambda: "billing fix" in app.screen() and "Rename session" not in app.screen(), what="the new name"
@@ -609,8 +665,8 @@ def test_a_background_agent_that_finishes_sends_a_desktop_notification(
     corral_app, agents, project, notifications, wait_for
 ):
     app = corral_app()
-    watched = agents.start("watched", cwd=project("a"), work=3)
-    busy = agents.start("busy", cwd=project("b"), work=3)
+    watched = agents.start("watched", cwd=project("a"), work=1.5)
+    busy = agents.start("busy", cwd=project("b"), work=1.5)
     wait_for(lambda: "busy" in app.screen(), what="listed")
     app.press("Space")  # the first row, "watched", goes on stage; "busy" stays in the background
     agents.type(busy, "a task")
@@ -620,7 +676,7 @@ def test_a_background_agent_that_finishes_sends_a_desktop_notification(
     agents.type(watched, "a task")  # the one on stage: you're watching it, no notification
     wait_for(lambda: "working" in second_line(app, "watched"), what="watched working")
     wait_for(lambda: "working" not in second_line(app, "watched"), what="watched finished")
-    time.sleep(1.5)  # a tick or two later
+    ticks(4)  # a tick or two later
     assert len(notifications()) == 1
 
 
@@ -644,7 +700,7 @@ def test_clicking_a_notification_opens_that_session(
 
     app = corral_app()
     agents.start("watched", cwd=project("a"))
-    busy = agents.start("busy", cwd=project("b"), work=3)
+    busy = agents.start("busy", cwd=project("b"), work=1.5)
     wait_for(lambda: "busy" in app.screen(), what="listed")
     app.press("Space")  # "watched" on stage
     agents.type(busy, "a task")
@@ -671,7 +727,7 @@ def test_config_toml_turns_off_finished_notifications_but_not_permission_request
     wait_for(lambda: "working" not in second_line(app, "busy"), what="busy finished")
     agents.type(asking, "/ask Bash")
     wait_for(notifications, timeout=15, what="the permission notification")
-    time.sleep(1)
+    ticks(4)
     assert [n[-2] for n in notifications()] == ["🔴 asking needs you"]  # and nothing for "busy"
 
 
@@ -688,7 +744,7 @@ def test_do_not_disturb_holds_notifications_and_sums_them_up_after(
     agents.type(busy, "a task")
     wait_for(lambda: "working" in second_line(app, "busy"), what="busy working")
     wait_for(lambda: "working" not in second_line(app, "busy"), what="busy finished")
-    time.sleep(1.5)  # a tick or two
+    ticks(4)  # a tick or two
     assert notifications() == []  # held back
     app.press("D")
     sent = wait_for(notifications, what="the summary")
@@ -709,7 +765,7 @@ def test_a_working_agent_that_goes_quiet_is_flagged_and_announced_once(
     wait_for(lambda: "🟠" in row_of(app, "api") and "quiet" in second_line(app, "api"), what="the flag")
     sent = wait_for(notifications, what="the notification")
     assert sent[0][-2:] == ["🟠 api may be stuck", "no activity for a while"]
-    time.sleep(1.5)
+    ticks(4)
     assert len(notifications()) == 1
 
 
@@ -718,18 +774,18 @@ def test_an_agent_that_finishes_while_the_sidebar_restarts_is_still_announced_on
 ):
     app = corral_app()
     agents.start("watched", cwd=project("a"))
-    busy = agents.start("busy", cwd=project("b"), work=3)
+    busy = agents.start("busy", cwd=project("b"), work=1.5)
     wait_for(lambda: "busy" in app.screen(), what="listed")
     app.press("Space")  # "watched" on stage
     agents.type(busy, "a task")
     wait_for(lambda: "working" in second_line(app, "busy"), what="busy working")
     sidebar = shlex.quote(str(Path(sys.executable).with_name("corral-sidebar")))
-    tmux("respawn-pane", "-k", "-t", app.sidebar, f"sleep 5; exec {sidebar}")  # down while it finishes
+    tmux("respawn-pane", "-k", "-t", app.sidebar, f"sleep 3; exec {sidebar}")  # down while it finishes
     sent = wait_for(notifications, timeout=20, what="the notification after the restart")
     assert sent[0][-2:] == ["✅ busy finished", "ready for you"]
     tmux("respawn-pane", "-k", "-t", app.sidebar, sidebar)  # and again: nothing new to say
     wait_for(lambda: "busy" in app.screen(), what="the sidebar back")
-    time.sleep(2)
+    ticks(6)
     assert len(notifications()) == 1
 
 
@@ -772,13 +828,15 @@ def test_with_fifty_sessions_the_sidebar_still_answers_keys_quickly(corral_app, 
     app = corral_app()
     many(50)
     wait_for(lambda: "session 0" in app.screen(), timeout=15, what="the list")
-    time.sleep(1.2)  # a look after the last session file was written, so all 50 are listed
+    ticks(4)  # a look after the last session file was written, so all 50 are listed
+    find(app, "session 49", wait_for)
     start = time.time()
-    app.press("/")
-    tmux_type(app, "session 49")
-    app.press("Enter", "x")  # x asks about the session under the cursor
-    wait_for(lambda: "Close “session 49”?" in app.screen(), what="find to land on the 50th")
-    assert time.time() - start < 5  # typing included (0.15 s per key)
+    app.press("Enter")
+    wait_for(lambda: not any(line.startswith("/") for line in app.screen().splitlines()), what="find closed")
+    app.press("x")  # x asks about the session under the cursor
+    wait_for(lambda: "Close “session" in app.screen(), what="the question")
+    assert "Close “session 49”?" in app.screen(), "find didn't land on the 50th"
+    assert time.time() - start < 2  # the sidebar's answers, key presses included
     app.press("n")
 
 

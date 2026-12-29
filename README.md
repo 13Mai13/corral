@@ -304,7 +304,7 @@ stuck_after = 10         # minutes working with no activity before "may be stuck
 
 ```sh
 uv sync
-uv run pytest                    # everything (about 40 s)
+uv run pytest -n 6               # everything, in parallel (about 1.5 minutes)
 uv run pytest tests/unit         # pure logic, milliseconds
 uv run ruff check . && uv run ruff format .
 ```

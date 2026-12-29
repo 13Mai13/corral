@@ -19,10 +19,17 @@ your real sessions. It's the quickest way to see a change working.
 ## Tests
 
 ```sh
-uv run pytest                  # everything, about 2–3 minutes
+uv run pytest -n 6             # everything, in parallel: about a minute and a half
+uv run pytest                  # everything, one test at a time: about 5 minutes
 uv run pytest tests/unit       # pure logic, under a second
 uv run ruff format . && uv run ruff check .
 ```
+
+Each parallel worker gets its own test world (temporary folders and tmux server), so tests
+never see each other. The test world also makes the sidebar look 4 times a second
+(`CORRAL_TICK=0.25`) so end-to-end checks don't wait a second each; `ticks(n)` waits for n
+looks. Flaky in parallel means a race: in corral, or in a test that types before a prompt
+has focus (use `type_into_prompt` / `find`).
 
 The tests come in three layers:
 
