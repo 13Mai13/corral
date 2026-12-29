@@ -1,0 +1,1 @@
+**What corral reads, stores and sends**, in the README: the Claude files it reads, what it keeps in its state folder (including the first 120 characters of a tool's command from the hooks), and that the only thing that leaves your machine is the optional GitHub check.
