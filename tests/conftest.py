@@ -84,6 +84,7 @@ os.environ.update(
     TMUX_TMPDIR=str(TMUX_DIR),
     CORRAL_NO_ADOPT="1",
     CORRAL_GH_POLL="0",
+    CORRAL_TICK="0.25",  # the sidebar looks 4x a second: waits for the screen end sooner
     PATH=f"{BIN}{os.pathsep}{os.environ.get('PATH', '')}",
     SHELL="/bin/sh",  # new sessions start through $SHELL -lc; keep the developer's shell config out
 )

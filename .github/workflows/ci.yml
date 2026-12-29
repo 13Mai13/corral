@@ -55,9 +55,9 @@ jobs:
       - name: Unit tests
         run: uv run pytest -q tests/unit
       - name: Integration tests (real tmux, fake agents)
-        run: uv run pytest -q tests/integration
+        run: uv run pytest -q -n auto tests/integration
       - name: End-to-end tests (the real sidebar, driven by keystrokes)
-        run: uv run pytest -q tests/e2e
+        run: uv run pytest -q -n auto tests/e2e
       - name: Plugin hook script is valid
         run: bash -n plugin/hooks/event.sh && jq empty plugin/hooks/hooks.json .claude-plugin/marketplace.json plugin/.claude-plugin/plugin.json
       - name: Launcher script is valid
