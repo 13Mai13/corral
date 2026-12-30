@@ -1,1 +1,0 @@
-**Stop corral without stopping agents (`Shift+Q`, `corral stop`):** asks first, then moves every running agent to a plain tmux session `claude` and closes corral. Start corral again to bring them back in.

@@ -1,1 +1,0 @@
-**Do not disturb (`Shift+D`):** silences notifications for an hour (`🔕 quiet until 15:30` in the header), or ends it. Nothing is lost: what happened meanwhile arrives as one summary when it ends. `corral-ctl dnd 30` / `corral-ctl dnd off` work from scripts too.

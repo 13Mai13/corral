@@ -1,1 +1,0 @@
-**No duplicate notifications:** one event (a finish, a permission request, an agent going quiet) notifies once, even if its state flickers. A sidebar restart neither repeats an event nor misses one that happened while it was restarting.

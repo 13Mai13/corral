@@ -1,1 +1,0 @@
-**The PR overview shows what people said:** comments and reviews from people, oldest first, under the files. Bots (CI, coverage, previews, `[bot]` accounts) are counted but hidden, and empty "commented" reviews (inline comments only) are left out.

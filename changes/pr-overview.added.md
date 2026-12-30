@@ -1,1 +1,0 @@
-**A PR's shape before its diff (`Ctrl-O` in the GitHub list, or `corral-ctl pr owner/repo 12`):** changed lines by kind of file (source, tests, config, docs, agent notes like `CLAUDE.md`, generated files like lockfiles), then the files grouped the same way, most attention first. A 900-line lockfile no longer hides a 40-line change.

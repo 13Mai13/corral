@@ -4,6 +4,8 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
 - **An attention queue:** `Tab` / `Alt+Tab` now go to whoever has waited longest (asking for permission or done alike), then the next, round again; `Shift+Tab` goes back. The "needs you first" sort (`Shift+S`) shows the same queue as a list.
@@ -25,11 +27,36 @@ All notable changes to corral. The format follows [Keep a Changelog](https://kee
 - **CONTRIBUTING.md:** setup, the three test layers and the isolated test world, how to write tests here, pull requests, and how to report a security problem privately.
 - **SECURITY.md:** how to report a vulnerability privately (first reply within a week), and what corral trusts and doesn't.
 - **Terminals** section in the README: the Option-as-Alt setting per macOS terminal, and which are tested.
+- **What corral reads, stores and sends**, in the README: the Claude files it reads, what it keeps in its state folder (including the first 120 characters of a tool's command from the hooks), and that the only thing that leaves your machine is the optional GitHub check.
+- **Debug log (`CORRAL_DEBUG=1`):** every tmux command corral runs (with its result) and every session file it skips, and why, as JSON lines in `~/.local/state/corral/debug.jsonl`. Local only, capped at 5 MB. For when a session doesn't show up or a pane ends up in the wrong place.
+- **The header says when status can't be trusted:** `⚠ no 'asks' status: no plugin` (or `jq missing`, `plugin off`), or `⚠ 2 not reporting status` for working sessions whose hooks send nothing (started before the plugin was installed). `corral doctor` has the fix.
+- **Do not disturb (`Shift+D`):** silences notifications for an hour (`🔕 quiet until 15:30` in the header), or ends it. Nothing is lost: what happened meanwhile arrives as one summary when it ends. `corral-ctl dnd 30` / `corral-ctl dnd off` work from scripts too.
+- **`corral doctor --report`:** versions, every check and session counts as a markdown block to paste into a GitHub issue. No session names, folders or transcripts; your home folder and username are removed.
+- **Your open PRs at a glance (`p`):** each with what needs doing first (❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft); Enter opens it. A notification when one's CI fails or passes, or it's approved or gets changes requested, once per change.
+- **Choose your notifications** in `~/.config/corral/config.toml`: turn off finished, permission, GitHub or spend notifications, change or silence the sound, and mute folders whose agents should never notify. `corral doctor` reports anything it can't use.
+- **The PR overview shows what people said:** comments and reviews from people, oldest first, under the files. Bots (CI, coverage, previews, `[bot]` accounts) are counted but hidden, and empty "commented" reviews (inline comments only) are left out.
+- **Review comments drafted for you, posted on your yes (`Ctrl-R` in the GitHub list):** a review session started with `Ctrl-S` writes the comments it would post to a drafts file instead of posting. `Ctrl-R` shows them, `e` edits them, and `p` posts them as one review after you confirm. If GitHub refuses, you see why and the drafts stay.
+- **The agent's overview of a PR (`Ctrl-E` in the GitHub list, or `corral-ctl pr --explain`):** a structural orientation, not a nitpick list: what it changes, how it's put together, where the risk is, what to read first. It runs your agent on the diff (generated files left out), only when you ask, and is kept per head commit, so you pay once per version of the PR and `Ctrl-O` shows it after.
+- **A PR's shape before its diff (`Ctrl-O` in the GitHub list, or `corral-ctl pr owner/repo 12`):** changed lines by kind of file (source, tests, config, docs, agent notes like `CLAUDE.md`, generated files like lockfiles), then the files grouped the same way, most attention first. A 900-line lockfile no longer hides a 40-line change.
+- **Review comments for the agent, in the code (`a`):** write `# TOAGENT: what you want` on a line or block (any comment syntax; the marker is set in `config.toml`). The row shows `💬 2`, and `a` sends them, with the code they sit on, to that session's agent. They are never committed: corral's plugin blocks the agent's commits while a marker line is in its changes, and a git pre-commit hook in each repo with comments refuses anyone's (your existing hook still runs; `corral uninstall` removes it).
+- **Review styles (`Ctrl-S` on a review request):** choose how the session reviews: `review`, `quick`, `deep`, `security` or `tests`. A file in `~/.config/corral/prompts/<style>.md` replaces a built-in style or adds your own. A style sets only the focus: drafting instead of posting stays corral's rule.
+- **Stop corral without stopping agents (`Shift+Q`, `corral stop`):** asks first, then moves every running agent to a plain tmux session `claude` and closes corral. Start corral again to bring them back in.
+- **Counts for your tmux status bar:** `corral-ctl status --short` prints `🔴1 🟡2 🟢3` (asking, done, working; 🟠 may be stuck), or nothing when no one needs you. Put `#(corral-ctl status --short)` in any tmux status line; the README shows how.
+- **Agents that may be stuck:** a working agent with no activity for 10 minutes turns 🟠 (`quiet 12m`) and sends one notification. Set the minutes, or `0` to turn it off, with `stuck_after` under `[agents]` in `config.toml`; `stuck = false` under `[notifications]` keeps the flag but not the notification.
+
+### Changed
+
+- **corral asks before moving in agents from other tmux sessions:** the first time it finds some in detached tmux sessions, it lists them and asks. Yes moves them in now and from then on; no leaves them, and `corral-ctl adopt` moves them in when you want. If you used corral before, nothing changes: it keeps moving them in.
 
 ### Fixed
 
 - **Renaming from the sidebar (`r`) works again.** The prompt opened but never received your typing (broken since 0.1.0; `/rename` inside Claude always worked).
 - Corral keeps the five most recent distinct damaged copies of `ui.json` byte for byte in `ui.json.broken` and numbered backups. If reading or backing up fails, it continues with default sidebar settings and logs the error once until it changes or a read succeeds. (thanks @Lazarus-coder)
+- **No duplicate notifications:** one event (a finish, a permission request, an agent going quiet) notifies once, even if its state flickers. A sidebar restart neither repeats an event nor misses one that happened while it was restarting.
+- **corral repairs hand-made tmux changes:** run `corral` again after closing the sidebar pane (or the whole main window) by hand and the sidebar comes back. A pane split into the main window by hand moves to its own window instead of squeezing the stage. Nothing is closed.
+- **A switch made at the same moment as the sidebar's look is no longer undone:** pressing `Alt+N` or `Alt+Tab` (or clicking a notification) just as the sidebar was filling the stage could swap the placeholder back over the session you opened. Pane moves now happen one at a time across corral's processes, each on what's there right then.
+- **A reused process id no longer shows a ghost session:** a session file whose process is gone, but whose pid now belongs to a newer, unrelated process, is ignored.
+- **Your own Alt key bindings keep working:** if your `~/.tmux.conf` binds a key corral uses (like `Alt+Space`), it still does your thing outside the corral session, and `corral uninstall` restores it. Before, corral replaced it. Tested with other prefix, index, mouse and status settings too.
 
 ## [0.2.0] - 2026-12-25
 
