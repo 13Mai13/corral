@@ -57,12 +57,23 @@ def _new_popup() -> int:
 
         branch = worktrees.branch_name(name or "session")
         try:
-            where = input(f"Enter: start here · w: in a new worktree (branch {branch}): ").strip().lower()
+            where = (
+                input(
+                    f"Enter: start here · w: in a new worktree (branch {branch}) · b: on a branch you pick: "
+                )
+                .strip()
+                .lower()
+            )
         except (EOFError, KeyboardInterrupt):
             return 1
-        if where == "w":
+        picked = None
+        if where == "b":
+            picked = _pick_branch(directory, branch)
+            if picked is None:
+                return 1
+        if where in ("w", "b"):
             try:
-                directory = worktrees.create(directory, name or "session")
+                directory = worktrees.create(directory, name or "session", branch=picked or None)
             except worktrees.WorktreeError as e:
                 print(f"\n  No worktree: {e}")
                 time.sleep(3)
@@ -70,6 +81,31 @@ def _new_popup() -> int:
             print(f"  worktree: {directory}")
     core.new_session(directory, name)
     return 0
+
+
+def _pick_branch(directory: str, new: str) -> str | None:
+    """A branch to start on: "" for a new one named after the session, None if cancelled."""
+    from . import worktrees
+
+    first = f"+ a new branch: {new}"
+    choices = [first, *worktrees.branches(directory)]
+    fzf = shutil.which("fzf")
+    if fzf:
+        res = subprocess.run([fzf, "--prompt", "branch> ", "--height", "100%", "--no-sort",
+                              "--header", "The session gets its own worktree on this branch. Esc cancels."],
+                             input="\n".join(choices), stdout=subprocess.PIPE, text=True)  # fmt: skip
+        if res.returncode != 0:
+            return None
+        picked = res.stdout.strip()
+    else:
+        for i, c in enumerate(choices, 1):
+            print(f"{i:>3}  {c}")
+        try:
+            pick = input("Branch: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return None
+        picked = choices[int(pick) - 1] if pick.isdigit() and 0 < int(pick) <= len(choices) else ""
+    return "" if picked == first or not picked else picked
 
 
 def _ask_folder(prefill: str = "") -> str:

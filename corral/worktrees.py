@@ -29,10 +29,33 @@ class WorktreeError(Exception):
     """Why a worktree couldn't be made, in words for the person who asked."""
 
 
-def create(folder: str, name: str) -> str:
-    """Make a worktree for a session named `name`, from the repo `folder` is in: on a new branch
-    from the current commit (or the existing branch of that name). Returns the folder to start
-    the session in: the worktree, or the same subfolder in it."""
+def _git(root: str, *args: str) -> str:
+    import subprocess
+
+    res = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    return res.stdout if res.returncode == 0 else ""
+
+
+def branches(folder: str) -> list[str]:
+    """Branches to start a session on: yours, most recent commit first, then remote ones you
+    don't have locally (as `origin/name`)."""
+    from . import gitstate
+
+    root = gitstate.repo_root(folder)
+    if not root:
+        return []
+    fmt = ["--sort=-committerdate", "--format=%(refname:short)"]
+    local = _git(root, "for-each-ref", *fmt, "refs/heads").split()
+    remote = [r for r in _git(root, "for-each-ref", *fmt, "refs/remotes").split()
+              if not r.endswith("/HEAD") and "/" in r and r.split("/", 1)[1] not in local]  # fmt: skip
+    return local + remote
+
+
+def create(folder: str, name: str, branch: str | None = None) -> str:
+    """Make a worktree for a session named `name`, from the repo `folder` is in: on `branch` if
+    given (a remote one, `origin/x`, gets a local `x` tracking it), else on a new branch named
+    after the session from the current commit (or the existing branch of that name). Returns
+    the folder to start the session in: the worktree, or the same subfolder in it."""
     import subprocess
 
     from . import gitstate
@@ -40,11 +63,21 @@ def create(folder: str, name: str) -> str:
     root = gitstate.repo_root(folder)
     if not root:
         raise WorktreeError(f"{folder} isn't in a git repository")
-    branch = branch_name(name)
-    path = worktree_path(root, branch)
-    exists = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"],
-                            capture_output=True).returncode == 0  # fmt: skip
-    args = ["worktree", "add", path, branch] if exists else ["worktree", "add", "-b", branch, path]
+    remotes = _git(root, "remote").split()
+    is_remote = (
+        bool(branch)
+        and branch.split("/", 1)[0] in remotes
+        and _git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{branch}") != ""
+    )
+    local = branch.split("/", 1)[1] if is_remote else (branch or branch_name(name))
+    path = worktree_path(root, branch_name(local))
+    exists = _git(root, "rev-parse", "--verify", "-q", f"refs/heads/{local}") != ""
+    if exists:
+        args = ["worktree", "add", path, local]
+    elif is_remote:
+        args = ["worktree", "add", "--track", "-b", local, path, branch]
+    else:
+        args = ["worktree", "add", "-b", local, path]
     res = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
     if res.returncode != 0:
         raise WorktreeError(res.stderr.strip() or "git worktree add failed")

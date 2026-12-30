@@ -1,0 +1,1 @@
+**Start a session on a branch you pick (`n`, then `b`):** in a git repo, pick one of your branches (newest first) or a remote one, and the session starts in its own worktree on it. A remote branch gets a local branch that tracks it. Your checkout stays as it is.

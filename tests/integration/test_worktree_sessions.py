@@ -80,3 +80,79 @@ def test_enter_keeps_the_session_in_the_folder_itself(repo, tmp_path, command, f
     command("corral-ctl", "new-popup", env={**os.environ, "FAKE_FZF_PICK": "2"}, input="tidy up\n\n")
     wait_for(lambda: [s.cwd for s in core.snapshot().sessions] == [str(repo)], what="the agent in the repo")
     assert not (tmp_path / "shop.worktrees").exists()
+
+
+@pytest.fixture
+def with_remote(repo, tmp_path):
+    """The repo, cloned from a remote that has a branch the clone hasn't checked out."""
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "clone", "-q", "--bare", str(repo), str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    other = tmp_path / "other"
+    git(tmp_path, "clone", "-q", str(remote), str(other))
+    git(other, "switch", "-q", "-c", "their-feature")
+    git(other, "commit", "-q", "--allow-empty", "-m", "theirs")
+    git(other, "push", "-q", "origin", "their-feature")
+    git(repo, "fetch", "-q", "origin")
+    return repo
+
+
+def test_branches_lists_yours_newest_first_then_remote_only_ones(with_remote):
+    repo = with_remote
+    git(repo, "branch", "older")
+    git(repo, "switch", "-q", "-c", "newer")
+    later = {**__import__("os").environ, "GIT_COMMITTER_DATE": "2030-01-01T00:00:00"}  # clearly newest
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                    "--allow-empty", "-m", "new work"], env=later, check=True)  # fmt: skip
+    git(repo, "switch", "-q", "main")
+    assert worktrees.branches(str(repo)) == ["newer", "main", "older", "origin/their-feature"]
+
+
+def test_a_worktree_on_a_branch_you_picked(with_remote, tmp_path):
+    repo = with_remote
+    git(repo, "branch", "fix-cart")
+    path = worktrees.create(str(repo), "cart work", branch="fix-cart")
+    assert git(path, "branch", "--show-current") == "fix-cart"
+    remote = worktrees.create(str(repo), "review theirs", branch="origin/their-feature")
+    assert git(remote, "branch", "--show-current") == "their-feature"  # a local branch tracking it
+    assert git(remote, "rev-parse", "--abbrev-ref", "@{upstream}") == "origin/their-feature"
+
+
+def test_b_in_the_popup_starts_the_session_on_a_branch_you_pick(
+    repo, tmp_path, command, fake_agent_cmd, wait_for
+):
+    import json
+    import os
+
+    from corral import core, paths
+
+    git(repo, "switch", "-q", "-c", "fix-cart")
+    later = {**__import__("os").environ, "GIT_COMMITTER_DATE": "2030-01-01T00:00:00"}
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "cart work",
+        ],
+        env=later,
+        check=True,
+    )  # fmt: skip  (the newest: first)
+    git(repo, "switch", "-q", "main")
+    command("corral", "--no-attach")
+    paths.HISTORY_FILE.write_text(json.dumps({"project": str(repo)}) + "\n")
+    offered = tmp_path / "offered.log"
+    env = {**os.environ, "FAKE_FZF_PICK": "2", "FAKE_FZF_LOG": str(offered)}  # the repo; then fix-cart
+    command("corral-ctl", "new-popup", env=env, input="cart review\nb\n")
+    assert "+ a new branch: cart-review\nfix-cart\nmain" in offered.read_text()
+    worktree = str(tmp_path / "shop.worktrees" / "fix-cart")
+    wait_for(lambda: [s.cwd for s in core.snapshot().sessions] == [worktree], what="the agent on fix-cart")
+    assert git(worktree, "branch", "--show-current") == "fix-cart"
