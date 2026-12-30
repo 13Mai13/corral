@@ -426,3 +426,21 @@ def test_ctrl_r_in_the_github_list_opens_that_prs_drafts(command, fake_gh, tmp_p
     env = {**fake_gh([review]), "FAKE_FZF_PICK": "1", "FAKE_FZF_KEY": "ctrl-r"}
     out = command("corral-ctl", "github-popup", env=env, input="q\n\n").stdout
     assert "Review drafts for me/shop#12" in out and not (tmp_path / "posted.json").exists()
+
+
+def test_a_review_session_asks_which_style_when_there_are_several(monkeypatch, tmp_path):
+    from corral import ctl
+
+    styles = {"review": "Summary and problems.", "security": "Security only.", "tests": "Tests only."}
+    offered = tmp_path / "offered.log"
+    monkeypatch.setenv("FAKE_FZF_LOG", str(offered))
+    monkeypatch.setenv("FAKE_FZF_PICK", "2")
+    assert ctl._pick_style(styles) == "Security only."
+    assert [line.split("\t")[0] for line in offered.read_text().splitlines()] == [
+        "review",
+        "security",
+        "tests",
+    ]
+    monkeypatch.setenv("FAKE_FZF_PICK", "0")  # Esc
+    assert ctl._pick_style(styles) is None
+    assert ctl._pick_style({"review": "Only one."}) == "Only one."  # nothing to choose
