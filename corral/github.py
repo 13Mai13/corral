@@ -210,6 +210,17 @@ def session_prompt(item: Item) -> str:
         if is_pr
         else f"`gh issue view {item.number} --comments`"
     )
+    if item.reason == "review_requested" and is_pr:
+        from . import drafts
+
+        where = drafts.path(item.repo, item.number)
+        return (
+            f"I've been asked to review {item.url}. Read it with {read}, then give me a summary "
+            f"and the problems you see. Write the review comments you'd post as drafts in {where}: "
+            "one per heading, `## path:line` (a line in the PR's new version of the file) or "
+            "`## general`, then the comment. I'll edit and approve them in corral, which posts them. "
+            "Never post, comment, approve or request changes on GitHub yourself."
+        )
     if item.reason == "review_requested":
         return (
             f"I've been asked to review {item.url}. Read it with {read}, then give me a summary "
