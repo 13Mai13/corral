@@ -26,6 +26,7 @@ def _empty() -> dict[str, Any]:
         "open": [],
         "last_open": [],
         "order": [],
+        "my_prs": {},  # your open PRs → "ci|review" at the last check (see mine.changes)
         "gh": {},  # GitHub notifications: items, opened, notified, checked_at
         "notes": {},  # session id -> a one-line note; #words in it are tags
         "pins": [],  # pinned session ids, in the order they were pinned

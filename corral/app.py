@@ -466,6 +466,7 @@ HELP = """\
  S          sort: needs you, recent, spend
  u          recover closed
  g          GitHub: reviews, comments
+ p          my open PRs: CI, reviews
  r          rename
  x          close (asks)
  Q          stop corral (agents keep running)
@@ -763,6 +764,22 @@ class Sidebar(App):
             gh["checked_at"] = time.time()
         if new and self.settings.notifications.github:
             self._send([(*github.summary(new), None)])
+        self._check_my_prs()
+
+    def _check_my_prs(self) -> None:
+        """Your open PRs: a notification when one's CI fails or passes, or it's approved or gets
+        changes requested (once per change; PRs seen for the first time aren't news)."""
+        from . import mine
+
+        prs = mine.fetch()
+        if prs is None:
+            return
+        with store.update() as ui:
+            before = dict(ui.get("my_prs") or {})
+            ui["my_prs"] = {p.key: p.state for p in prs}
+        events = mine.changes(before, prs)
+        if events and self.settings.notifications.github:
+            self._send([(title, text, None) for title, text in events])
 
     def _draw_header(self, total: float, ready: bool) -> None:
         width = max(self.size.width - 2, 10)
@@ -1013,6 +1030,12 @@ class Sidebar(App):
 
     def do_new(self) -> None:
         core.open_popup("new Claude session", "new-popup")
+
+    def do_my_prs(self) -> None:
+        if not github.available():
+            self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
+            return
+        core.open_popup("my PRs", "my-prs-popup")
 
     def do_github(self) -> None:
         if not github.available():

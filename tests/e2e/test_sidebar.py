@@ -638,7 +638,7 @@ def test_compact_rows_are_remembered_after_a_restart(corral_app, agents, project
 
 
 def test_keys_from_keys_toml_replace_the_defaults(corral_app, agents, project, keys_file, wait_for):
-    keys_file.write_text('[sidebar]\npin = "p"\n')
+    keys_file.write_text('[sidebar]\npin = "w"\n')
     app = corral_app()
     agents.start("alpha", cwd=project("a"))
     agents.start("bravo", cwd=project("b"))
@@ -646,8 +646,8 @@ def test_keys_from_keys_toml_replace_the_defaults(corral_app, agents, project, k
     app.press("j", "s")  # s no longer pins
     time.sleep(0.5)
     assert "📌" not in app.screen()
-    app.press("p")
-    wait_for(lambda: "📌" in app.screen(), what="pinned with p")
+    app.press("w")
+    wait_for(lambda: "📌" in app.screen(), what="pinned with w")
 
 
 def test_semicolon_opens_a_command_palette_that_runs_actions(corral_app, agents, project, wait_for):
@@ -890,3 +890,23 @@ def test_toagent_comments_show_on_the_row_and_a_sends_them_to_that_agent(
     )
     (review,) = [p for p in prompts() if "Review comments" in p]  # one prompt: pasted, not typed line by line
     assert "store.py:1: use a dataclass here" in review and "never be committed" in review
+
+
+def test_your_pr_failing_ci_sends_a_notification_once(corral_app, fake_gh, notifications, tmp_path, wait_for):
+    mine = [{"repository": {"nameWithOwner": "me/shop"}, "number": 12, "title": "Faster checkout",
+             "url": "https://github.com/me/shop/pull/12", "isDraft": False}]  # fmt: skip
+    running = {"statusCheckRollup": [{"__typename": "CheckRun", "status": "IN_PROGRESS", "conclusion": ""}],
+               "reviewDecision": "", "mergeable": "MERGEABLE"}  # fmt: skip
+    env = {**fake_gh([], prs={"12": running}, mine=mine), "CORRAL_GH_POLL": "1"}
+    corral_app(env=env)
+    wait_for(lambda: (store_state := __import__("corral.store", fromlist=["load"]).load().get("my_prs"))
+             and store_state.get("me/shop#12") == "running|", timeout=15, what="the first look at your PRs")  # fmt: skip
+    failed = {
+        **running,
+        "statusCheckRollup": [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}],
+    }
+    (tmp_path / "pr-12.json").write_text(json.dumps(failed))
+    sent = wait_for(notifications, timeout=15, what="the notification")
+    assert sent[0][-2:] == ["❌ CI failed", "me/shop#12 Faster checkout"]
+    ticks(12)  # more checks, nothing new
+    assert len(notifications()) == 1

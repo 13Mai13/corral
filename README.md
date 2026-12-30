@@ -138,6 +138,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `n` | new session |
 | `u` | your sessions: running ones first (`Enter` opens one), then closed ones (`Enter` resumes one) |
 | `g` | GitHub: review requests, comments, mentions |
+| `p` | your open pull requests, what needs doing first: ❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft. Enter opens one. You also get a notification when one's CI fails or passes, or it's approved or gets changes requested |
 | `r` | rename |
 | `x` | close (asks; only `y` confirms, so a stray `Enter` can't) |
 | `Shift+Q` | stop corral (asks first). Every agent keeps running in a plain tmux session `claude`; `corral stop` does the same from a shell, and starting corral again brings them back in |
@@ -171,7 +172,7 @@ action's own keys, and everything you don't name keeps its default:
 
 ```toml
 [sidebar]
-pin = "p"
+pin = "w"
 kill = ["X", "delete"]
 
 [global]            # tmux key names: M- is Alt
@@ -179,7 +180,7 @@ zoom = "M-m"
 ```
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
-`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `preview`, `group`, `pin`,
+`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `my_prs`, `preview`, `group`, `pin`,
 `filter`, `sort`, `restart`, `clone`, `mark`, `note`, `review`, `quit`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 
