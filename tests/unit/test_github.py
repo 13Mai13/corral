@@ -82,7 +82,19 @@ def test_find_clone_by_remote(tmp_path):
 def test_session_prompt_never_acts_on_github_without_asking():
     review = github.parse([_n("1", "review_requested", PR)])[0]
     p = github.session_prompt(review)
-    assert "gh pr diff 12" in p and "Don't post anything to GitHub without asking" in p
+    assert "gh pr diff 12" in p and "Never post, comment, approve or request changes on GitHub yourself" in p
     issue = github.parse([_n("2", "comment", ISSUE, kind="Issue")])[0]
     p = github.session_prompt(issue)
     assert "gh issue view 7 --comments" in p and "without asking" in p
+
+
+def test_a_review_session_drafts_its_comments_for_you_and_never_posts():
+    from corral import drafts
+    from corral.github import Item, session_prompt
+
+    item = Item("1", "review_requested", "me/shop", "PullRequest", "12", "Faster checkout",
+                "https://github.com/me/shop/pull/12", "2026-12-28T10:00:00Z")  # fmt: skip
+    prompt = session_prompt(item)
+    assert str(drafts.path("me/shop", "12")) in prompt
+    assert "## path:line" in prompt and "## general" in prompt
+    assert "never post" in prompt.lower()

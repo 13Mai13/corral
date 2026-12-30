@@ -207,26 +207,28 @@ def _github_popup() -> int:
     if fzf:
         res = subprocess.run(
             [fzf, "--prompt", "github> ", "--height", "100%", "--no-sort",
-             "--delimiter", "\t", "--with-nth", "2..", "--expect", "ctrl-s,ctrl-o,ctrl-e",
-             "--header", "Enter: browser · Ctrl-O: PR overview · Ctrl-E: …with the agent's · Ctrl-S: Claude session · Esc"],
+             "--delimiter", "\t", "--with-nth", "2..", "--expect", "ctrl-s,ctrl-o,ctrl-e,ctrl-r",
+             "--header", "Enter: browser · Ctrl-O: PR overview · Ctrl-E: …with the agent's · Ctrl-S: review session · Ctrl-R: its drafts · Esc"],
             input="\n".join(f"{k}\t{label}" for k, label in rows),
             stdout=subprocess.PIPE, text=True,
         )  # fmt: skip
         lines = res.stdout.splitlines()
         if len(lines) >= 2:
-            action = {"ctrl-s": "session", "ctrl-o": "overview", "ctrl-e": "explain"}.get(lines[0], "open")
+            action = {"ctrl-s": "session", "ctrl-o": "overview", "ctrl-e": "explain", "ctrl-r": "drafts"}.get(
+                lines[0], "open"
+            )
             key = lines[1].split("\t", 1)[0]
     else:
         for n, (_, label) in enumerate(rows, 1):
             print(f"{n:>3}  {label}")
         try:
             pick = input(
-                "\nNumber to open (o3 = PR overview of 3, e3 = with the agent's, s3 = start a Claude session on 3, Enter to close): "
+                "\nNumber to open (o3 = PR overview, e3 = with the agent's, s3 = review session, r3 = its drafts; Enter closes): "
             ).strip()
         except (EOFError, KeyboardInterrupt):
             pick = ""
-        if pick[:1] in ("s", "o", "e"):
-            action, pick = {"s": "session", "o": "overview", "e": "explain"}[pick[0]], pick[1:]
+        if pick[:1] in ("s", "o", "e", "r"):
+            action, pick = {"s": "session", "o": "overview", "e": "explain", "r": "drafts"}[pick[0]], pick[1:]
         if pick.isdigit() and 0 < int(pick) <= len(rows):
             key = rows[int(pick) - 1][0]
     item = next((i for i in items if i.id == key), None)
@@ -238,6 +240,8 @@ def _github_popup() -> int:
     if action == "open":
         github.open_in_browser(item.url)
         return 0
+    if action == "drafts":
+        return _drafts(item.repo, item.number) if item.kind == "PullRequest" and item.number else 1
     if action in ("overview", "explain"):
         if item.kind != "PullRequest" or not item.number:
             print(f"\n  {item.ref} isn't a pull request: no overview.")
@@ -250,6 +254,13 @@ def _github_popup() -> int:
         clone = _ask_folder()
         if not clone:
             return 1
+    if item.kind == "PullRequest" and item.number:  # where the session drafts its review comments
+        from . import drafts
+
+        where = drafts.path(item.repo, item.number)
+        if not where.exists():
+            where.parent.mkdir(parents=True, exist_ok=True)
+            where.write_text(drafts.template(item.repo, item.number))
     core.new_session(clone, f"{item.label}: {item.ref}", prompt=github.session_prompt(item))
     return 0
 
@@ -327,6 +338,54 @@ def _short_status() -> int:
     return 0
 
 
+def _drafts(repo: str, number: str) -> int:
+    """Review comments the agent drafted for a PR: shown, editable, posted only on your yes."""
+    import datetime
+
+    from . import drafts
+
+    path = drafts.path(repo, number)
+    while True:
+        text = path.read_text() if path.exists() else ""
+        general, comments = drafts.parse(text)
+        if not general and not comments:
+            print(f"\n  no drafts for {repo}#{number} yet. Start a review session on it with Ctrl-S in the")
+            print("  GitHub list: it writes the comments it would post there, for you to approve here.")
+            return 0
+        n = len(comments)
+        print(f"\n  Review drafts for {repo}#{number}: {n} line comment{'s' * (n != 1)}"
+              + (" and a general one" if general else "") + "\n")  # fmt: skip
+        for c in comments:
+            print(f"  {c.path}:{c.line}")
+            print("\n".join(f"    {line}" for line in c.body.splitlines()))
+        if general:
+            print("  general\n" + "\n".join(f"    {line}" for line in general.splitlines()))
+        try:
+            choice = input("\n  [p]ost to GitHub · [e]dit · [q]uit: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return 0
+        if choice == "e":
+            subprocess.run([os.environ.get("EDITOR") or "vi", str(path)])
+            continue
+        if choice != "p":
+            return 0
+        try:
+            sure = input(f"  Post these as a review on {repo}#{number}? Everyone on the PR sees them. [y/N] ")
+        except (EOFError, KeyboardInterrupt):
+            return 0
+        if sure.strip().lower() != "y":
+            print("  Not posted. The drafts stay.")
+            return 0
+        problem = drafts.post(repo, number, general, comments)
+        if problem:
+            print(f"  GitHub didn't take it: {problem}\n  The drafts stay; edit them and try again.")
+            return 1
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        path.rename(path.with_name(f"{path.stem}.posted-{stamp}.md"))  # kept, never posted twice
+        print(f"  Posted to {repo}#{number}.")
+        return 0
+
+
 def _pr(repo: str, number: str, explain: bool = False) -> int:
     """A PR's shape: the agent's overview if there is one (or `explain` asks for it), changed
     lines by kind of file, its files by kind, then what people said. In a terminal, in a pager."""
@@ -375,6 +434,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     prp.add_argument("repo")
     prp.add_argument("number")
+    dr = sub.add_parser("drafts")  # review comments the agent drafted: edit, then post on your yes
+    dr.add_argument("repo")
+    dr.add_argument("number")
     sh = sub.add_parser("show")  # what clicking a notification runs
     sh.add_argument("pane")
     pv = sub.add_parser("preview")
@@ -414,6 +476,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "stop":
         core.stop()
         return 0
+    if args.cmd == "drafts":
+        return _drafts(args.repo, args.number)
     if args.cmd == "pr":
         return _pr(args.repo, args.number, explain=args.explain)
     if args.cmd == "status":
