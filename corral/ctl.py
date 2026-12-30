@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from . import attention, config, core, folders, friendly, github, recover, store
+from . import attention, config, core, folders, friendly, github, gitstate, recover, store
 from .sessions import ago, read_claude_sessions
 
 OTHER = "📁 other folder… (type a path, Tab completes)"
@@ -52,6 +52,22 @@ def _new_popup() -> int:
         name = input(f"\n{directory}\nName (Enter to let Claude pick): ").strip()
     except (EOFError, KeyboardInterrupt):
         return 1
+    if gitstate.repo_root(directory):  # in a repo: here, or isolated in a worktree of its own
+        from . import worktrees
+
+        branch = worktrees.branch_name(name or "session")
+        try:
+            where = input(f"Enter: start here · w: in a new worktree (branch {branch}): ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return 1
+        if where == "w":
+            try:
+                directory = worktrees.create(directory, name or "session")
+            except worktrees.WorktreeError as e:
+                print(f"\n  No worktree: {e}")
+                time.sleep(3)
+                return 1
+            print(f"  worktree: {directory}")
     core.new_session(directory, name)
     return 0
 
