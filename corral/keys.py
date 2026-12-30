@@ -39,6 +39,7 @@ KEYMAP: dict[str, str] = {
     "Q": "quit",
     "u": "recover",
     "g": "github",
+    "p": "my_prs",
     "v": "preview",
     "G": "group",
     "s": "pin",
@@ -110,7 +111,7 @@ def load(path: Path | None = None) -> Keys:
     """The keys to use: the defaults, changed by keys.toml if there is one.
 
         [sidebar]
-        pin = "p"                 # one key
+        pin = "w"                 # one key
         kill = ["X", "delete"]    # or several
 
         [global]                  # tmux key names
@@ -170,6 +171,7 @@ TITLES = {
     "clone": "Clone: new agent, same folder",
     "mark": "Mark (close / restart all marked)",
     "note": "Note and #tags",
+    "my_prs": "My open PRs: CI, reviews",
     "review": "Send TOAGENT: comments to the agent",
     "quit": "Stop corral (agents keep running)",
     "quiet": "Do not disturb for an hour / end it",

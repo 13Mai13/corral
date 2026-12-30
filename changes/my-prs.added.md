@@ -1,0 +1,1 @@
+**Your open PRs at a glance (`p`):** each with what needs doing first (❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft); Enter opens it. A notification when one's CI fails or passes, or it's approved or gets changes requested, once per change.
