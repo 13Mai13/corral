@@ -135,7 +135,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Shift+F` | filter: who needs you → working → idle and done → all (the legend line shows the filter) |
 | `Shift+G` | group sessions by folder (on/off); `Space` on a folder header folds or unfolds it |
 | `v` | preview the selected session's screen (live) without putting it on stage |
-| `n` | new session: pick a folder and a name. In a git repo, `w` starts it in a new worktree on its own branch (`<repo>.worktrees/<name>`), so agents working on the same repo never edit the same files |
+| `n` | new session: pick a folder and a name. In a git repo, `w` starts it in a new worktree on its own branch (`<repo>.worktrees/<name>`), and `b` in a worktree on a branch you pick (yours, newest first, or a remote one), so agents working on the same repo never edit the same files |
 | `u` | your sessions: running ones first (`Enter` opens one), then closed ones (`Enter` resumes one) |
 | `g` | GitHub: review requests, comments, mentions |
 | `p` | your open pull requests, what needs doing first: ❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft. Enter opens one. You also get a notification when one's CI fails or passes, or it's approved or gets changes requested |
