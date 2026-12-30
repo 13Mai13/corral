@@ -1,1 +1,0 @@
-**Review comments drafted for you, posted on your yes (`Ctrl-R` in the GitHub list):** a review session started with `Ctrl-S` writes the comments it would post to a drafts file instead of posting. `Ctrl-R` shows them, `e` edits them, and `p` posts them as one review after you confirm. If GitHub refuses, you see why and the drafts stay.

@@ -1,1 +1,0 @@
-**The header says when status can't be trusted:** `⚠ no 'asks' status: no plugin` (or `jq missing`, `plugin off`), or `⚠ 2 not reporting status` for working sessions whose hooks send nothing (started before the plugin was installed). `corral doctor` has the fix.

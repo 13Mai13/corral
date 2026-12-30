@@ -1,1 +1,0 @@
-**corral asks before moving in agents from other tmux sessions:** the first time it finds some in detached tmux sessions, it lists them and asks. Yes moves them in now and from then on; no leaves them, and `corral-ctl adopt` moves them in when you want. If you used corral before, nothing changes: it keeps moving them in.

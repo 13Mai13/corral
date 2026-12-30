@@ -1,1 +1,0 @@
-**`corral doctor --report`:** versions, every check and session counts as a markdown block to paste into a GitHub issue. No session names, folders or transcripts; your home folder and username are removed.
