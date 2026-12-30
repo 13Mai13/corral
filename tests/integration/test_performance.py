@@ -1,6 +1,7 @@
 """With many sessions, a look (what the sidebar does every second) must stay quick. The
 sessions are light ones (see the `many` fixture), so 50 of them cost nothing to start."""
 
+import os
 import statistics
 import time
 
@@ -8,7 +9,13 @@ import pytest
 
 from corral import core
 
-pytestmark = pytest.mark.integration
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        bool(os.environ.get("PYTEST_XDIST_WORKER")),
+        reason="timing: run alone (uv run pytest tests/integration/test_performance.py), not beside other tests",
+    ),
+]
 
 
 def look_time() -> float:
