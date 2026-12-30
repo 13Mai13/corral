@@ -1,0 +1,1 @@
+**A session in its own git worktree (`n`, then `w`):** in a git repo, the new-session popup offers to start the agent in a new worktree on its own branch, next to the repo (`<repo>.worktrees/<name>`), so agents on the same repo never edit the same files. Your checkout is untouched; an existing branch of that name is reused.
