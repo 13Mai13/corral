@@ -910,3 +910,20 @@ def test_your_pr_failing_ci_sends_a_notification_once(corral_app, fake_gh, notif
     assert sent[0][-2:] == ["❌ CI failed", "me/shop#12 Faster checkout"]
     ticks(12)  # more checks, nothing new
     assert len(notifications()) == 1
+
+
+def test_two_agents_in_the_same_checkout_are_flagged_on_their_rows(corral_app, agents, project, wait_for):
+    import subprocess
+
+    shop = project("shop")
+    (shop / "web").mkdir()
+    subprocess.run(["git", "-C", str(shop), "init", "-q", "-b", "main"], check=True)
+    app = corral_app()
+    api = agents.start("api", cwd=shop, work=30)
+    agents.start("styles", cwd=shop / "web")  # another folder, same checkout
+    agents.start("notes", cwd=project("notes"))
+    wait_for(lambda: "⚠ shared" in second_line(app, "styles"), what="the folder flagged")
+    agents.type(api, "a long task")  # working: its second line shows what it does instead…
+    wait_for(lambda: "working" in second_line(app, "api"), what="api working")
+    assert "⚠" in row_of(app, "api") and "⚠" in row_of(app, "styles")  # …so the first line says it too
+    assert "⚠" not in row_of(app, "notes") and "⚠" not in second_line(app, "notes")

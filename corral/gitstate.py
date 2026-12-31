@@ -72,7 +72,17 @@ def git_state(cwd: str, now: float | None = None) -> GitState | None:
     except (OSError, subprocess.TimeoutExpired):
         state = None
     _cache[cwd] = (now, state)
+    if state is not None and cwd not in _roots:
+        _roots[cwd] = repo_root(cwd)  # once per folder: a checkout's root doesn't move
     return state
+
+
+_roots: dict[str, str | None] = {}  # folder → its checkout's root, filled by git_state
+
+
+def cached_root(cwd: str) -> str | None:
+    """The folder's checkout root, if the background refresh has looked it up (never runs git)."""
+    return _roots.get(cwd)
 
 
 def _git(cwd: str, *args: str) -> str | None:

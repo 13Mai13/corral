@@ -70,3 +70,12 @@ def test_outside_a_repo_nothing_counts(tmp_path):
     from corral.gitstate import changed_files
 
     assert changed_files(str(tmp_path)) == []
+
+
+def test_a_folders_repo_root_is_remembered_by_the_background_refresh(repo):
+    from corral import gitstate
+
+    (repo / "web").mkdir()
+    assert gitstate.cached_root(str(repo / "web")) is None  # not looked up yet: never runs git itself
+    gitstate.git_state(str(repo / "web"), now=1)
+    assert gitstate.cached_root(str(repo / "web")) == gitstate.repo_root(str(repo))

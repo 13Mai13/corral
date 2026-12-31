@@ -1,0 +1,1 @@
+**A warning when agents share a checkout:** `⚠` on the rows of sessions working in the same git checkout (any subfolder of it), or the same folder outside git, so their agents may edit the same files. A worktree is a checkout of its own: `n`, then `w`.
