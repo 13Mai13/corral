@@ -19,7 +19,7 @@ from textual.widgets import Input, Label, Static
 from . import attention, config, core, friendly, github, gitstate, keys, paths, recover, review, store, tmux
 from .cost import CostTracker
 from .gitstate import label
-from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, sort_key, tags
+from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, shared_checkouts, sort_key, tags
 from .sessions import (
     IDLE,
     PERMISSION,
@@ -290,6 +290,8 @@ class Rows(Static):
         if self.search and self.is_match(s):
             name_style = (name_style + " underline").strip()
         l1.append(name, style=name_style)
+        if s.shared:
+            l1.append(" ⚠", style="bold yellow")
         if comments := len(review.cached(s.cwd)):
             l1.append(f" 💬 {comments}", style="bold magenta")
         l1.pad_right(w - l1.cell_len)
@@ -304,6 +306,8 @@ class Rows(Static):
             if cost >= 0.005:
                 l2.append(f"${cost:,.2f} · ", style="grey70")
             l2.append(label(os.path.basename(s.cwd) or s.cwd, s.git), style="grey50")
+            if s.shared:  # another agent edits the same files: n, then w gives one its own worktree
+                l2.append(" ⚠ shared", style="bold yellow")
             if s.shell_running:
                 l2.append(" · shell", style="grey50")
         l2.pad_right(w - l2.cell_len)
@@ -340,6 +344,8 @@ class Rows(Static):
             line.append("📌")
         name_style = "bold yellow" if s.needs_you else ("bold cyan" if on_stage else "")
         line.append(s.display_name[:room], style=name_style)
+        if s.shared:
+            line.append(" ⚠", style="bold yellow")
         line.pad_right(w - line.cell_len - len(tail))
         line.append(tail, style=style)
         line.truncate(w)
@@ -635,6 +641,9 @@ class Sidebar(App):
         stage_s = w.by_pane(st.id) if st else None
         core.set_stage_title(stage_s.display_name if stage_s else "")
         core.mark_stuck(w, self.settings.agents.stuck_after)
+        shared = shared_checkouts(w.sessions, gitstate.cached_root)
+        for s in w.sessions:
+            s.shared = s.session_id in shared
         self.world = w
         self._announce(w, st.id if st else None)
         total, per_session, ready = self.tracker.snapshot()
