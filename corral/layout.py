@@ -101,3 +101,16 @@ def layout(
         if not folded:
             rows.extend(members)
     return rows
+
+
+def shared_checkouts(sessions, root_of) -> set[str]:
+    """Session ids that share a checkout with another session, so their agents may edit the
+    same files: the same git checkout (`root_of(cwd)`, any subfolder of it), or the same
+    folder outside git. A worktree is a checkout of its own."""
+    import os
+
+    by_checkout: dict[str, list[str]] = {}
+    for s in sessions:
+        key = root_of(s.cwd) or os.path.realpath(s.cwd)
+        by_checkout.setdefault(key, []).append(s.session_id)
+    return {sid for ids in by_checkout.values() if len(ids) > 1 for sid in ids}

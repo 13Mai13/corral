@@ -82,3 +82,12 @@ def test_uncommitted_changes_are_counted_in_files_and_lines(repo):
     (repo / "new.py").write_text("x\n")  # untracked: a file, no lines yet
     state = git_state(str(repo), now=100)
     assert (state.files, state.added, state.removed) == (2, 2, 1)
+
+
+def test_a_folders_repo_root_is_remembered_by_the_background_refresh(repo):
+    from corral import gitstate
+
+    (repo / "web").mkdir()
+    assert gitstate.cached_root(str(repo / "web")) is None  # not looked up yet: never runs git itself
+    gitstate.git_state(str(repo / "web"), now=1)
+    assert gitstate.cached_root(str(repo / "web")) == gitstate.repo_root(str(repo))

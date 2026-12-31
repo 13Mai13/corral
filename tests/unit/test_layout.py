@@ -120,3 +120,15 @@ def test_needs_you_is_a_queue_longest_waiting_first_asking_or_done():
     a.state_since, b.state_since, c.state_since = 880.0, 700.0, 1000.0
     rows = layout([c, a, b, st("busy", "x", "working")], False, set(), sort=sort_key("needs you", costs={}))
     assert [r.session.display_name for r in rows] == ["done 5m ago", "asked 2m ago", "done now", "busy"]
+
+
+def test_sessions_in_the_same_checkout_are_flagged_worktrees_are_not():
+    from corral.layout import shared_checkouts
+
+    def at(sid, cwd):
+        return SimpleNamespace(session_id=sid, cwd=cwd)
+
+    roots = {"/w/shop": "/w/shop", "/w/shop/web": "/w/shop", "/w/shop.worktrees/fix": "/w/shop.worktrees/fix"}
+    sessions = [at("a", "/w/shop"), at("b", "/w/shop/web"), at("c", "/w/shop.worktrees/fix"),
+                at("d", "/tmp/notes"), at("e", "/tmp/notes"), at("f", "/tmp/other")]  # fmt: skip
+    assert shared_checkouts(sessions, roots.get) == {"a", "b", "d", "e"}
