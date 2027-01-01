@@ -66,3 +66,16 @@ def test_a_table_with_the_estimate_and_tokens_or_only_tokens():
     assert "$" not in table("Last days", rows, "tokens") and "1.2M tokens" in table(
         "Last days", rows, "tokens"
     )
+
+
+def test_totals_by_project_or_model_biggest_first():
+    from corral.usage import by_key
+
+    def u(project, model, cost, tokens):
+        return Use(day=date(2026, 12, 30), project=project, session_id="s", model=model, input=tokens, output=0,
+                   cache_read=0, cache_write=0, cost=cost)  # fmt: skip
+
+    uses = [u("shop", "claude-opus-5-5", 3.0, 30), u("notes", "claude-haiku-5-5", 0.5, 90),
+            u("shop", "claude-haiku-5-5", 1.0, 10)]  # fmt: skip
+    assert by_key(uses, lambda x: x.project) == [("shop", 4.0, 40), ("notes", 0.5, 90)]
+    assert by_key(uses, lambda x: x.model) == [("claude-opus-5-5", 3.0, 30), ("claude-haiku-5-5", 1.5, 100)]

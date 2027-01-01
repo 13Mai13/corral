@@ -234,6 +234,7 @@ def _usage() -> int:
     if sys.stdout.isatty():
         print("reading your transcripts…", end="\r", flush=True)
     uses = usage.read_usage(paths.PROJECTS_DIR, since)
+    recent = [u for u in uses if u.day > today - dt.timedelta(days=30)]
     note = (
         "Claude Code on this machine. $: estimates at API list prices, not your bill."
         if show == "dollars" else "Claude Code on this machine."
@@ -243,6 +244,8 @@ def _usage() -> int:
         usage.table("Last 14 days", usage.by_period(uses, "day", today, 14), show),
         usage.table("Last 8 weeks", usage.by_period(uses, "week", today, 8), show),
         usage.table("Last 6 months", usage.by_period(uses, "month", today, 6), show),
+        usage.table("By project, last 30 days", usage.by_key(recent, lambda u: u.project)[:10], show, width=24),
+        usage.table("By model, last 30 days", usage.by_key(recent, lambda u: u.model or "?")[:10], show, width=24),
     ])  # fmt: skip
     if sys.stdout.isatty() and shutil.which("less"):
         subprocess.run(["less", "-R", "-S", "-+F"], input=text, text=True)
