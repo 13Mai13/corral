@@ -20,6 +20,9 @@ CACHE_SECONDS = paths.number_setting("GIT_CACHE", "10")  # how long a folder's g
 class GitState:
     branch: str
     dirty: bool
+    files: int = 0  # changed files, new ones included
+    added: int = 0  # lines, in tracked files
+    removed: int = 0
 
 
 def parse_status(output: str) -> GitState:
@@ -32,15 +35,31 @@ def parse_status(output: str) -> GitState:
         branch = head[len("No commits yet on ") :]
     else:
         branch = re.split(r"\.\.\.| ", head, maxsplit=1)[0]
-    return GitState(branch, any(line.strip() for line in lines[1:]))
+    changed = [line for line in lines[1:] if line.strip()]
+    return GitState(branch, bool(changed), files=len(changed))
+
+
+def parse_numstat(output: str) -> tuple[int, int]:
+    """(lines added, lines removed) from `git diff --numstat` (binary files count no lines)."""
+    added = removed = 0
+    for line in output.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].isdigit() and parts[1].isdigit():
+            added, removed = added + int(parts[0]), removed + int(parts[1])
+    return added, removed
 
 
 def label(folder: str, state: GitState | None) -> str:
-    """`shop:fix-login*`: the folder, the branch unless it's main/master, `*` for changes."""
+    """`shop:fix-login* 3f +40 −10`: the folder, the branch unless it's main/master, `*` and how
+    much changed (files; lines added and removed) when there are uncommitted changes."""
     if state is None:
         return folder
     branch = "" if state.branch in DEFAULT_BRANCHES else f":{state.branch}"
-    return f"{folder}{branch}{'*' if state.dirty else ''}"
+    if not state.dirty:
+        return f"{folder}{branch}"
+    files = f" {state.files}f" if state.files else ""
+    lines = f" +{state.added} −{state.removed}" if state.added or state.removed else ""
+    return f"{folder}{branch}*{files}{lines}"
 
 
 _cache: dict[str, tuple[float, GitState | None]] = {}
@@ -69,6 +88,11 @@ def git_state(cwd: str, now: float | None = None) -> GitState | None:
             capture_output=True, text=True, timeout=5,
         )  # fmt: skip
         state = parse_status(res.stdout) if res.returncode == 0 else None
+        if state and state.dirty:  # how much: lines changed in tracked files
+            diff = subprocess.run(["git", "-C", cwd, "diff", "--numstat", "HEAD"],
+                                  capture_output=True, text=True, timeout=5)  # fmt: skip
+            added, removed = parse_numstat(diff.stdout) if diff.returncode == 0 else (0, 0)
+            state = GitState(state.branch, True, state.files, added, removed)
     except (OSError, subprocess.TimeoutExpired):
         state = None
     _cache[cwd] = (now, state)

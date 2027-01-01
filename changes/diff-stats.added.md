@@ -1,0 +1,1 @@
+**How much each session changed, on its row:** `shop:fix-login* 3f +40 −10`: uncommitted files (new ones included) and lines added and removed, next to the branch. From the same background git check, so the sidebar never waits for git.
