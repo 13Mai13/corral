@@ -26,6 +26,7 @@ def _empty() -> dict[str, Any]:
         "open": [],
         "last_open": [],
         "order": [],
+        "branch_prs": {},  # "owner/repo@branch" → "#12 ❌", the PR of a session's branch
         "my_prs": {},  # your open PRs → "ci|review" at the last check (see mine.changes)
         "gh": {},  # GitHub notifications: items, opened, notified, checked_at
         "notes": {},  # session id -> a one-line note; #words in it are tags
