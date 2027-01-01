@@ -1,0 +1,1 @@
+**What a session changed (`e`):** its branch since it left the default branch, uncommitted edits and new files, first by kind of file (source, tests, generated…), then the diff, through `delta` if you have it. It only reads: nothing is staged or changed.

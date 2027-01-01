@@ -91,3 +91,31 @@ def test_a_folders_repo_root_is_remembered_by_the_background_refresh(repo):
     assert gitstate.cached_root(str(repo / "web")) is None  # not looked up yet: never runs git itself
     gitstate.git_state(str(repo / "web"), now=1)
     assert gitstate.cached_root(str(repo / "web")) == gitstate.repo_root(str(repo))
+
+
+def test_the_changes_of_a_session_are_its_branch_its_edits_and_its_new_files(repo, command):
+    (repo / "untouched.py").write_text("same = 1\n")
+    (repo / "edited.py").write_text("x = 1\n")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
+    git(repo, "switch", "-q", "-c", "feature")
+    (repo / "committed.py").write_text("y = 2\n")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "on the branch")
+    (repo / "edited.py").write_text("x = 2\n")  # not committed
+    (repo / "uv.lock").write_text("lock\n" * 50)  # new, generated
+    out = command("corral-ctl", "changes", str(repo)).stdout
+    assert out.splitlines()[0].startswith("shop: changes on feature")
+    assert "source         2 files" in out and "generated      1 file" in out
+    for seen in ("+y = 2", "-x = 1", "+x = 2", "+lock"):
+        assert seen in out
+    assert "untouched.py" not in out
+    index = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--cached", "--name-only"], capture_output=True, text=True
+    )
+    assert index.stdout == ""  # looking changes nothing
+
+
+def test_changes_outside_a_repo_says_so(tmp_path, command):
+    out = command("corral-ctl", "changes", str(tmp_path)).stdout
+    assert "isn't in a git repository" in out
