@@ -105,3 +105,30 @@ def test_tracker_resets_at_utc_midnight(tmp_path):
     assert t.snapshot()[0] == pytest.approx(2.0)
     t.refresh(datetime(2026, 12, 12, 0, 5, tzinfo=UTC))
     assert t.snapshot()[0] == 0
+
+
+def test_the_tracker_also_counts_tokens_with_the_same_dedupe(tmp_path):
+    proj = tmp_path / "p"
+    (proj / "sub").mkdir(parents=True)
+    usage = {"input_tokens": 1_000, "output_tokens": 500, "cache_read_input_tokens": 10_000,
+             "cache_creation_input_tokens": 2_000}  # fmt: skip
+    (proj / "sub" / "a.jsonl").write_text("\n".join([
+        row("m1", "2026-12-11T01:00:00.000Z", usage),
+        row("m1", "2026-12-11T01:00:01.000Z", usage),  # the same message again: counted once
+        row("m2", "2026-12-11T02:00:00.000Z", {"output_tokens": 7}),
+    ]) + "\n")  # fmt: skip
+    now = datetime(2026, 12, 11, 12, tzinfo=UTC)
+    touch_all(proj, now)
+    t = CostTracker(proj)
+    t.refresh(now)
+    assert t.tokens == 13_507
+
+
+def test_the_header_amount_for_each_way_of_showing_cost():
+    from corral.cost import header_amount
+
+    assert header_amount("dollars", 12.4, 300, 0, ready=True) == "~$12.40 / $300"
+    assert header_amount("dollars", 12.4, 300, 0, ready=False) == "counting…"
+    assert header_amount("tokens", 12.4, 300, 1_234_567, ready=True) == "1.2M tokens"
+    assert header_amount("tokens", 0, 300, 48_200, ready=True) == "48.2K tokens"
+    assert header_amount("none", 12.4, 300, 9, ready=True) == ""

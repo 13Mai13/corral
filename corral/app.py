@@ -17,7 +17,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
 from . import attention, config, core, friendly, github, gitstate, keys, paths, recover, review, store, tmux
-from .cost import CostTracker
+from .cost import CostTracker, header_amount
 from .gitstate import label
 from .layout import PINNED, SHOWS, SORTS, Group, Item, group_of, layout, shared_checkouts, sort_key, tags
 from .sessions import (
@@ -648,6 +648,8 @@ class Sidebar(App):
         self.world = w
         self._announce(w, st.id if st else None)
         total, per_session, ready = self.tracker.snapshot()
+        if self.settings.cost.show != "dollars":
+            per_session = {}  # no $ on the rows either
         self.query_one(Rows).set_data(w.sessions, st.id if st else None, per_session)
         self._draw_legend()
         self._draw_header(total, ready)
@@ -797,11 +799,13 @@ class Sidebar(App):
         frac = total / cap if cap else 0
         t = Text()
         t.append("Claude today", style="bold")
-        amount = f"${total:,.2f} / ${cap:,.0f}" if ready else "counting…"
+        show = self.settings.cost.show  # dollars (an estimate), tokens, or none
+        amount = header_amount(show, total, cap, self.tracker.tokens, ready)
         t.append(" " * max(width - 12 - len(amount), 1))
         t.append(amount, style="red bold" if frac >= 0.9 else "yellow" if frac >= 0.7 else "")
-        t.append("\n")
-        t.append_text(bar(frac, width))
+        if show == "dollars":  # the bar measures dollars against the cap
+            t.append("\n")
+            t.append_text(bar(frac, width))
         t.append_text(self._github_line())
         t.append_text(self._quiet_line())
         silent = len(attention.not_reporting(self.world.sessions, time.time())) if self.world else 0
@@ -837,7 +841,7 @@ class Sidebar(App):
         return Text("\n🔔 GitHub: all clear", style="grey50")
 
     def _check_cap(self, total: float, ready: bool) -> None:
-        if not ready or not paths.DAILY_CAP:
+        if not ready or not paths.DAILY_CAP or self.settings.cost.show != "dollars":
             return
         day = self.tracker.day.strftime("%Y-%m-%d")
         pct = total / paths.DAILY_CAP * 100
