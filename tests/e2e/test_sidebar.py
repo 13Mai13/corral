@@ -938,3 +938,22 @@ def test_cost_shows_as_an_estimate_or_as_tokens_or_not_at_all(corral_app, config
     wait_for(lambda: "Claude today" in app.screen(), what="the sidebar back")
     ticks(4)
     assert "$" not in app.screen() and "░" not in app.screen()  # no amount, no bar
+
+
+def test_a_sessions_branch_shows_its_pull_request_on_the_row(corral_app, agents, project, fake_gh, wait_for):
+    import subprocess
+
+    shop = project("shop")
+    for args in (["init", "-q", "-b", "main"], ["remote", "add", "origin", "git@github.com:me/shop.git"],
+                 ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start"],
+                 ["switch", "-q", "-c", "fix-cart"]):  # fmt: skip
+        subprocess.run(["git", "-C", str(shop), *args], check=True, capture_output=True)
+    heads = {"fix-cart": [{"number": 12, "title": "Fix cart", "url": "https://github.com/me/shop/pull/12",
+                           "isDraft": False}]}  # fmt: skip
+    prs = {"12": {"statusCheckRollup": [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}],
+                  "reviewDecision": "", "mergeable": "MERGEABLE"}}  # fmt: skip
+    app = corral_app(env={**fake_gh([], prs=prs, heads=heads), "CORRAL_GH_POLL": "1"})
+    agents.start("api", cwd=shop)
+    agents.start("notes", cwd=project("notes"))
+    wait_for(lambda: "#12 ❌" in second_line(app, "api"), timeout=15, what="the PR on the row")
+    assert "#" not in second_line(app, "notes")

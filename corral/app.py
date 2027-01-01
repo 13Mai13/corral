@@ -132,6 +132,8 @@ class Rows(Static):
     Rows are sessions, or folder headers when grouped (see layout.py). `pos` is the row
     under the cursor; `cursor` and `set_cursor` speak in sessions (their place in the order)."""
 
+    branch_prs: dict[str, str] = {}  # "owner/repo@branch" → "#12 ❌" (see App._check_branch_prs)
+
     def __init__(self) -> None:
         super().__init__(id="rows")
         self.sessions: list[Session] = []
@@ -305,6 +307,8 @@ class Rows(Static):
             cost = self.costs.get(s.session_id, 0.0)
             if cost >= 0.005:
                 l2.append(f"${cost:,.2f} · ", style="grey70")
+            if pr := self.branch_pr(s):  # before the folder: what it needs matters more than its name
+                l2.append(f"{pr} ", style="bold")
             l2.append(label(os.path.basename(s.cwd) or s.cwd, s.git), style="grey50")
             if s.shared:  # another agent edits the same files: n, then w gives one its own worktree
                 l2.append(" ⚠ shared", style="bold yellow")
@@ -351,6 +355,12 @@ class Rows(Static):
         line.truncate(w)
         line.append("\n")
         return line
+
+    def branch_pr(self, s: Session) -> str:
+        """`#12 ❌`: the PR of the session's branch, from the last GitHub check (never asks git)."""
+        state, root = gitstate.cached(s.cwd), gitstate.cached_root(s.cwd)
+        repo = gitstate.cached_github_repo(root) if root else None
+        return self.branch_prs.get(f"{repo}@{state.branch}", "") if state and repo else ""
 
     def on_click(self, event: events.Click) -> None:
         off = event.get_content_offset(self)
@@ -650,6 +660,7 @@ class Sidebar(App):
         total, per_session, ready = self.tracker.snapshot()
         if self.settings.cost.show != "dollars":
             per_session = {}  # no $ on the rows either
+        self.query_one(Rows).branch_prs = w.ui.get("branch_prs") or {}
         self.query_one(Rows).set_data(w.sessions, st.id if st else None, per_session)
         self._draw_legend()
         self._draw_header(total, ready)
@@ -777,6 +788,24 @@ class Sidebar(App):
         if new and self.settings.notifications.github:
             self._send([(*github.summary(new), None)])
         self._check_my_prs()
+        self._check_branch_prs()
+
+    def _check_branch_prs(self) -> None:
+        """The open PR of each session's branch (not the default branch), for its row."""
+        from . import mine
+
+        found = {}
+        for s in list(self.world.sessions if self.world else []):
+            state, root = gitstate.cached(s.cwd), gitstate.cached_root(s.cwd)
+            if not state or not root or state.branch in gitstate.DEFAULT_BRANCHES:
+                continue
+            repo = gitstate.github_repo(root)
+            key = f"{repo}@{state.branch}"
+            if repo and key not in found:
+                pr = mine.branch_pr(repo, state.branch)
+                found[key] = mine.short(pr) if pr else ""
+        with store.update() as ui:
+            ui["branch_prs"] = found
 
     def _check_my_prs(self) -> None:
         """Your open PRs: a notification when one's CI fails or passes, or it's approved or gets

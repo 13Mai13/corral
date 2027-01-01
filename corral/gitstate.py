@@ -182,3 +182,25 @@ def session_changes(cwd: str) -> tuple[str, list[tuple[str, int, int]], str] | N
         diff += "".join(f"+{line}\n" for line in lines)
     what = f"changes on {branch}" + (" since it left the default branch" if base else ", uncommitted")
     return f"{os.path.basename(root)}: {what}", files, diff
+
+
+def github_repo_from_url(url: str) -> str | None:
+    """`owner/name` from a GitHub remote URL (SSH or HTTPS), or None for anything else."""
+    m = re.match(r"^(?:git@github\.com:|ssh://git@github\.com/|https://github\.com/)([^/\s]+)/([^/\s]+?)(?:\.git)?/?$",
+                 url.strip())  # fmt: skip
+    return f"{m[1]}/{m[2]}" if m else None
+
+
+_github_repos: dict[str, str | None] = {}  # checkout root → its GitHub repo (origin)
+
+
+def github_repo(root: str) -> str | None:
+    """The GitHub repo a checkout's `origin` points at (once per checkout; runs git)."""
+    if root not in _github_repos:
+        _github_repos[root] = github_repo_from_url(_git(root, "remote", "get-url", "origin") or "")
+    return _github_repos[root]
+
+
+def cached_github_repo(root: str) -> str | None:
+    """github_repo's answer if it has been looked up (never runs git)."""
+    return _github_repos.get(root)

@@ -42,3 +42,11 @@ def test_changes_worth_a_notification_and_only_once():
     ]  # #14 is new: nothing to compare with
     seen = {f"{p.repo}#{p.number}": f"{p.ci}|{p.review}" for p in now}
     assert changes(seen, now) == []
+
+
+def test_a_rows_short_form_is_the_number_and_what_needs_doing():
+    from corral.mine import short
+
+    assert short(pr(ci="failing")) == "#12 ❌"
+    assert short(pr(review="APPROVED")) == "#12 ✅"
+    assert short(pr(draft=True)) == "#12 📝"
