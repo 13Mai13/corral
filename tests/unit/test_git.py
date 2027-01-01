@@ -36,3 +36,13 @@ def test_the_label_says_how_much_changed():
     )
     assert label("notes", GitState("main", True, files=1)) == "notes* 1f"  # a new file: no lines counted yet
     assert label("shop", GitState("main", False)) == "shop"
+
+
+def test_the_github_repo_from_a_remote_url():
+    from corral.gitstate import github_repo_from_url
+
+    for url in ("git@github.com:me/shop.git", "https://github.com/me/shop", "https://github.com/me/shop.git",
+                "ssh://git@github.com/me/shop.git", "git@github.com:me/shop"):  # fmt: skip
+        assert github_repo_from_url(url) == "me/shop", url
+    assert github_repo_from_url("git@gitlab.com:me/shop.git") is None  # not GitHub
+    assert github_repo_from_url("") is None

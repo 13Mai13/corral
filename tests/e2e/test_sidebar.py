@@ -927,3 +927,22 @@ def test_two_agents_in_the_same_checkout_are_flagged_on_their_rows(corral_app, a
     wait_for(lambda: "working" in second_line(app, "api"), what="api working")
     assert "⚠" in row_of(app, "api") and "⚠" in row_of(app, "styles")  # …so the first line says it too
     assert "⚠" not in row_of(app, "notes") and "⚠" not in second_line(app, "notes")
+
+
+def test_a_sessions_branch_shows_its_pull_request_on_the_row(corral_app, agents, project, fake_gh, wait_for):
+    import subprocess
+
+    shop = project("shop")
+    for args in (["init", "-q", "-b", "main"], ["remote", "add", "origin", "git@github.com:me/shop.git"],
+                 ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start"],
+                 ["switch", "-q", "-c", "fix-cart"]):  # fmt: skip
+        subprocess.run(["git", "-C", str(shop), *args], check=True, capture_output=True)
+    heads = {"fix-cart": [{"number": 12, "title": "Fix cart", "url": "https://github.com/me/shop/pull/12",
+                           "isDraft": False}]}  # fmt: skip
+    prs = {"12": {"statusCheckRollup": [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}],
+                  "reviewDecision": "", "mergeable": "MERGEABLE"}}  # fmt: skip
+    app = corral_app(env={**fake_gh([], prs=prs, heads=heads), "CORRAL_GH_POLL": "1"})
+    agents.start("api", cwd=shop)
+    agents.start("notes", cwd=project("notes"))
+    wait_for(lambda: "#12 ❌" in second_line(app, "api"), timeout=15, what="the PR on the row")
+    assert "#" not in second_line(app, "notes")
