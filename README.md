@@ -136,6 +136,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Shift+G` | group sessions by folder (on/off); `Space` on a folder header folds or unfolds it |
 | `v` | preview the selected session's screen (live) without putting it on stage |
 | `e` | what the session changed: its branch since it left the default branch, uncommitted edits and new files. First by kind of file, then the diff (through `delta` if you have it). It only reads: nothing is staged or changed |
+| `Shift+W` | the worktrees corral made for this session's repo, with what keeps each (a session in it, uncommitted changes). Pick a finished one to remove it after confirming: its branch, and everything committed on it, stays. Never forced |
 | `n` | new session: pick a folder and a name. In a git repo, `w` starts it in a new worktree on its own branch (`<repo>.worktrees/<name>`), and `b` in a worktree on a branch you pick (yours, newest first, or a remote one), so agents working on the same repo never edit the same files |
 | `u` | your sessions: running ones first (`Enter` opens one), then closed ones (`Enter` resumes one) |
 | `g` | GitHub: review requests, comments, mentions |
@@ -181,7 +182,7 @@ zoom = "M-m"
 ```
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
-`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `my_prs`, `preview`, `changes`, `group`, `pin`,
+`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `my_prs`, `preview`, `changes`, `worktrees`, `group`, `pin`,
 `filter`, `sort`, `restart`, `clone`, `mark`, `note`, `review`, `quit`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 

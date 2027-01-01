@@ -1,0 +1,1 @@
+**Remove finished worktrees safely (`Shift+W`):** the worktrees corral made for a repo, with what keeps each. One with a session in it or uncommitted changes (new files included) is never removed; a removed one keeps its branch and everything committed on it. Worktrees you made yourself aren't listed.

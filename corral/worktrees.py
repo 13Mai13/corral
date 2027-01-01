@@ -4,6 +4,7 @@
 import os
 import re
 import unicodedata
+from dataclasses import dataclass
 
 
 def branch_name(name: str) -> str:
@@ -84,3 +85,51 @@ def create(folder: str, name: str, branch: str | None = None) -> str:
     sub = os.path.relpath(os.path.realpath(folder), os.path.realpath(root))
     inside = os.path.join(path, sub) if sub != "." else path
     return inside if os.path.isdir(inside) else path
+
+
+@dataclass
+class Worktree:
+    path: str
+    branch: str
+
+
+def corral_worktrees(folder: str) -> list[Worktree]:
+    """The worktrees corral made for this folder's repo (the ones in `<repo>.worktrees/`), by
+    branch. Worktrees you made yourself are left out: cleaning up isn't corral's call there."""
+    from . import gitstate
+
+    root = gitstate.repo_root(folder)
+    if not root:
+        return []
+    mine = os.path.realpath(worktree_path(root, "x")).rsplit(os.sep, 1)[0] + os.sep
+    found, path = [], None
+    for line in _git(root, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            path = line[len("worktree ") :]
+        elif line.startswith("branch ") and path and os.path.realpath(path).startswith(mine):
+            found.append(Worktree(path, line[len("branch refs/heads/") :]))
+    return sorted(found, key=lambda w: w.branch)
+
+
+def why_keep(path: str, running: list[str]) -> str | None:
+    """Why this worktree must stay, or None if it can go: a session runs in it (`running`: the
+    sessions' folders), or it has uncommitted changes, new files included."""
+    real = os.path.realpath(path)
+    if any(os.path.realpath(r) == real or os.path.realpath(r).startswith(real + os.sep) for r in running):
+        return "a session runs in it"
+    changed = [line for line in _git(path, "status", "--porcelain").splitlines() if line.strip()]
+    if changed:
+        return f"uncommitted changes ({len(changed)} file{'s' * (len(changed) != 1)})"
+    return None
+
+
+def remove(path: str) -> None:
+    """Remove a worktree's folder. Its branch, and everything committed on it, stays. Never
+    forced: with uncommitted work it refuses (WorktreeError)."""
+    import subprocess
+
+    if why := why_keep(path, []):
+        raise WorktreeError(f"kept: {why}")
+    res = subprocess.run(["git", "-C", path, "worktree", "remove", path], capture_output=True, text=True)
+    if res.returncode != 0:
+        raise WorktreeError(res.stderr.strip() or "git worktree remove failed")

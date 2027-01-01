@@ -457,6 +457,7 @@ HELP = """\
  n          new session
  v          preview (stage stays)
  e          what it changed (diff)
+ W          worktrees: remove finished ones
  G          group by folder on/off
  s          pin to the top / unpin
  R          restart (same conversation)
@@ -1052,6 +1053,11 @@ class Sidebar(App):
             self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
             return
         core.open_popup("GitHub", "github-popup")
+
+    def do_worktrees(self) -> None:
+        s = self.rows.current
+        if s:  # corral's worktrees of its repo: remove finished ones (never with work in them)
+            core.open_popup("worktrees", "worktrees", s.cwd)
 
     def do_changes(self) -> None:
         s = self.rows.current
