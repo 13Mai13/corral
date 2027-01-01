@@ -1,0 +1,1 @@
+**The pull request of each session's branch, on its row:** `#12 ❌ shop:fix-cart`, with what it needs (❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft). Looked up with `gh` on each GitHub check, for checkouts whose `origin` is on GitHub.

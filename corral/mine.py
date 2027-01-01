@@ -62,6 +62,11 @@ def row(p: MyPR) -> str:
     return f"{what} · {p.key} {p.title}"
 
 
+def short(p: MyPR) -> str:
+    """`#12 ❌`: for a session's row, the PR of its branch and what needs doing."""
+    return f"#{p.number} {row(p).split(' ', 1)[0]}"
+
+
 def changes(before: dict[str, str], now: list[MyPR]) -> list[tuple[str, str]]:
     """(title, text) for each PR whose CI or review changed in a way you'd act on. A PR seen
     for the first time isn't news."""
@@ -85,30 +90,46 @@ def changes(before: dict[str, str], now: list[MyPR]) -> list[tuple[str, str]]:
 ORDER = ["❌", "🔀", "✋", "✅", "⏳", "📝", "👀"]  # what needs doing first
 
 
-def fetch() -> list[MyPR] | None:
-    """Your open PRs (up to 50) and their state, through `gh`. None if `gh` can't say."""
+def _gh(*args: str):
     import json
     import subprocess
 
-    def gh(*args: str):
-        res = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=30)
-        return json.loads(res.stdout) if res.returncode == 0 and res.stdout.strip() else None
+    res = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=30)
+    return json.loads(res.stdout) if res.returncode == 0 and res.stdout.strip() else None
+
+
+def _with_state(repo: str, found: dict) -> MyPR:
+    number = str(found.get("number", ""))
+    state = (
+        _gh("pr", "view", number, "-R", repo, "--json", "statusCheckRollup,reviewDecision,mergeable") or {}
+    )
+    return MyPR(repo, number, found.get("title", ""), found.get("url", ""), bool(found.get("isDraft")),
+                ci_state(state.get("statusCheckRollup") or []), state.get("reviewDecision") or "",
+                state.get("mergeable") or "UNKNOWN")  # fmt: skip
+
+
+def fetch() -> list[MyPR] | None:
+    """Your open PRs (up to 50) and their state, through `gh`. None if `gh` can't say."""
+    import subprocess
 
     try:
-        found = gh("search", "prs", "--author=@me", "--state=open", "--limit", "50",
-                   "--json", "repository,number,title,url,isDraft")  # fmt: skip
+        found = _gh("search", "prs", "--author=@me", "--state=open", "--limit", "50",
+                    "--json", "repository,number,title,url,isDraft")  # fmt: skip
         if not isinstance(found, list):
             return None
-        out = []
-        for f in found:
-            repo, number = (f.get("repository") or {}).get("nameWithOwner", ""), str(f.get("number", ""))
-            state = (
-                gh("pr", "view", number, "-R", repo, "--json", "statusCheckRollup,reviewDecision,mergeable")
-                or {}
-            )
-            out.append(MyPR(repo, number, f.get("title", ""), f.get("url", ""), bool(f.get("isDraft")),
-                            ci_state(state.get("statusCheckRollup") or []), state.get("reviewDecision") or "",
-                            state.get("mergeable") or "UNKNOWN"))  # fmt: skip
+        out = [_with_state((f.get("repository") or {}).get("nameWithOwner", ""), f) for f in found]
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return None
     return sorted(out, key=lambda p: ORDER.index(row(p).split(" ", 1)[0]))
+
+
+def branch_pr(repo: str, branch: str) -> MyPR | None:
+    """The open PR of a branch, with its state, or None (none, or `gh` can't say)."""
+    import subprocess
+
+    try:
+        found = _gh("pr", "list", "-R", repo, "--head", branch, "--state", "open", "--limit", "1",
+                    "--json", "number,title,url,isDraft")  # fmt: skip
+        return _with_state(repo, found[0]) if isinstance(found, list) and found else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
