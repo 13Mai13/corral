@@ -54,4 +54,5 @@ testpaths = ["tests"]
 markers = [
     "integration: real tmux server (isolated), fake agents",
     "e2e: the real sidebar and commands, driven by keystrokes",
+    "timing: measures time; runs alone (skipped under -n), see CONTRIBUTING",
 ]

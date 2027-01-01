@@ -22,7 +22,7 @@ your real sessions. It's the quickest way to see a change working.
 uv run pytest -n 6             # everything, in parallel: about a minute and a half
 uv run pytest                  # everything, one test at a time: about 5 minutes
 uv run pytest tests/unit       # pure logic, under a second
-uv run pytest tests/integration/test_performance.py   # timing: alone (skipped under -n)
+uv run pytest -m timing        # tests that measure time: alone (skipped under -n)
 uv run ruff format . && uv run ruff check .
 ```
 
