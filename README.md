@@ -140,6 +140,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `u` | your sessions: running ones first (`Enter` opens one), then closed ones (`Enter` resumes one) |
 | `g` | GitHub: review requests, comments, mentions |
 | `p` | your open pull requests, what needs doing first: ❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft. Enter opens one. You also get a notification when one's CI fails or passes, or it's approved or gets changes requested |
+| `i` | the open GitHub issues assigned to you: pick one and an agent starts on it in your local clone of the repo, or (`w`) in a new worktree of it on a branch named after the issue. It's told to read the issue, plan before changing anything, and never push, comment or close anything without asking |
 | `r` | rename |
 | `x` | close (asks; only `y` confirms, so a stray `Enter` can't) |
 | `Shift+Q` | stop corral (asks first). Every agent keeps running in a plain tmux session `claude`; `corral stop` does the same from a shell, and starting corral again brings them back in |
@@ -181,7 +182,7 @@ zoom = "M-m"
 ```
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
-`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `my_prs`, `preview`, `changes`, `group`, `pin`,
+`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `my_prs`, `issues`, `preview`, `changes`, `group`, `pin`,
 `filter`, `sort`, `restart`, `clone`, `mark`, `note`, `review`, `quit`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 

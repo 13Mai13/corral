@@ -1,0 +1,1 @@
+**Start an agent on one of your GitHub issues (`i`):** pick from the open issues assigned to you; the agent starts in your local clone of the repo, or in a new worktree of it (`w`), told to read the issue, plan before changing anything, and never push, comment or close anything without asking.

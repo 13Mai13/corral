@@ -136,7 +136,7 @@ class FakeAgent:
         self.session_file.unlink(missing_ok=True)
         sys.exit(0)
 
-    def run(self) -> None:
+    def run(self, first: str = "") -> None:
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, self.unregister)
         signal.signal(signal.SIGWINCH, lambda *_: self.draw(self.shown))  # resized: redraw, like a real TUI
@@ -144,6 +144,8 @@ class FakeAgent:
         self.register()
         sys.stdout.write("\033[?2004h")  # bracketed paste on, as Claude: a paste arrives as one prompt
         self.draw()
+        if first:  # a first message given on the command line
+            self.handle(first)
         pasted: list[str] | None = None
         for raw in sys.stdin:  # each line typed at the prompt, or a paste between its markers
             line = raw.rstrip("\n")
@@ -240,8 +242,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--work", type=float, default=4.0, help="seconds a task takes")
     ap.add_argument("--exit-delay", type=float, default=0.0, help="seconds it takes to shut down")
     ap.add_argument("--no-hooks", action="store_true", help="like Claude without the corral plugin")
+    ap.add_argument("prompt", nargs="?", default="", help='a first message, like `claude "…"`')
     args = ap.parse_args(argv)
-    FakeAgent(args.name, args.resume, args.work, args.exit_delay, hooks=not args.no_hooks).run()
+    FakeAgent(args.name, args.resume, args.work, args.exit_delay, hooks=not args.no_hooks).run(args.prompt)
     return 0
 
 
