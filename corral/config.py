@@ -50,10 +50,16 @@ class Review:
 
 
 @dataclass
+class Cost:
+    show: str = "dollars"  # dollars (an estimate at API prices), tokens, or none
+
+
+@dataclass
 class Config:
     notifications: Notifications = field(default_factory=Notifications)
     agents: Agents = field(default_factory=Agents)
     review: Review = field(default_factory=Review)
+    cost: Cost = field(default_factory=Cost)
     problems: list[str] = field(default_factory=list)
 
 
@@ -113,6 +119,21 @@ def _review(table: object, problems: list[str]) -> Review:
     return r
 
 
+def _cost(table: object, problems: list[str]) -> Cost:
+    c = Cost()
+    if not isinstance(table, dict):
+        problems.append("[cost] should be a table")
+        return c
+    for name, value in table.items():
+        if name != "show":
+            problems.append(f"cost: no setting called {name}")
+        elif value in ("dollars", "tokens", "none"):
+            c.show = value
+        else:
+            problems.append('cost.show should be "dollars", "tokens" or "none"')
+    return c
+
+
 def load(path: Path | None = None) -> Config:
     c = Config()
     try:
@@ -129,6 +150,8 @@ def load(path: Path | None = None) -> Config:
             c.agents = _agents(value, c.problems)
         elif table == "review":
             c.review = _review(value, c.problems)
+        elif table == "cost":
+            c.cost = _cost(value, c.problems)
         else:
             c.problems.append(f"unknown table [{table}]")
     return c

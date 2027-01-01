@@ -32,7 +32,7 @@ the stage, so the sidebar never moves.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
 - **Review the agent's code where you read it.** Put a comment on a line or block you want changed, starting with `TOAGENT:` (`# TOAGENT: use a dataclass here`, in any comment syntax). The session's row shows `💬 2`; `a` shows what will be sent and, on `y`, hands the comments to that agent, with the code they sit on, once its prompt is free. **They are never committed:** corral's plugin stops the agent from committing a marker line, and a git `pre-commit` hook in each repo with comments stops anyone's commit (a hook you already had still runs; repos that keep hooks elsewhere, like husky, are left alone and `corral doctor` says so; `corral uninstall` takes the hooks out).
 - **Done or blocked in the background? You hear about it.** When an agent that isn't on the stage finishes, you get a desktop notification (`✅ api finished`). When one asks for permission, you hear about it right away, with what it asks (`🔴 api needs you · Claude needs your permission to use Bash`). The one on stage doesn't notify: you're watching it. With [`terminal-notifier`](https://github.com/julienXX/terminal-notifier) installed (`brew install terminal-notifier`), clicking a notification opens that session.
-- **Today's spend.** The header shows `$spent / $cap` with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
+- **Today's spend.** The header shows `~$spent / $cap` (`~`: an estimate at API prices, not your bill; see below) with a bar that turns yellow at 70% and red at 90%. You get a macOS notification at 80% and 95%. Each row also shows that session's spend today.
 - **New sessions.** `n` opens a picker of your recent Claude folders (plus the subfolders of `CORRAL_PROJECT_DIRS`). To go anywhere else, type a path (`~/…`, `/…`) or pick `📁 other folder…`: you get a prompt that completes folders with Tab, like a shell, and offers to create one that doesn't exist. Then give it a name, or let Claude pick one.
 - **Recover closed sessions.** Nobody gets left outside the fence: press `u` (or `Alt+u` from anywhere) for a list of sessions that aren't running, newest first, with name, folder and when you last used them. Pick one and it's resumed where it left off (`claude --resume`, in its own folder). Type to filter.
 - **Survives reboots.** corral remembers which sessions were open. If it starts empty (after a reboot, or after tmux was killed), it asks whether to reopen them. Say no and they stay at the top of the `u` list. A session that's already running somewhere is never started twice.
@@ -259,6 +259,16 @@ Everything stays on your machine, except the GitHub check you can turn off.
 It only counts Claude Code on **this machine**. If your API key is also used by
 scripts, evals or another laptop, the real spend is higher. Prices are in
 [`corral/cost.py`](https://github.com/13Mai13/corral/blob/main/corral/cost.py); update them when they change.
+
+It's an **estimate at API list prices**, hence the `~`: on a Claude subscription you don't pay per
+token, so it's what the same work would cost on the API, not your bill. To see tokens instead, or
+nothing at all (no amount, no bar, no per-row amounts, no spend notifications), set it in
+`config.toml`:
+
+```toml
+[cost]
+show = "tokens"          # or "none"; the default is "dollars"
+```
 
 ## Settings
 

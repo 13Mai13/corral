@@ -1,0 +1,1 @@
+**The $ is marked as an estimate (`~$12.40`), and you choose what the header shows:** `[cost] show = "tokens"` in `config.toml` for the token count, or `"none"` to hide it (and the bar, per-row amounts and spend notifications). It was always API list prices on your local transcripts, not your bill; on a subscription that isn't what you pay.
