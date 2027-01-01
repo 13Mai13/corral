@@ -459,6 +459,51 @@ def _pick_style(styles: dict[str, str]) -> str | None:
     return styles[names[int(pick) - 1]] if pick.isdigit() and 0 < int(pick) <= len(names) else None
 
 
+def _changes(folder: str) -> int:
+    """What the session in `folder` changed, by kind of file, then the diff. In a terminal, in a
+    pager (through delta if you have it)."""
+    from . import pr
+
+    got = gitstate.session_changes(folder)
+    if got is None:
+        print(f"\n  {folder} isn't in a git repository: nothing to compare with.")
+        if sys.stdout.isatty():
+            time.sleep(2)
+        return 1
+    title, files, diff = got
+    if not files:
+        print(f"\n  {title}: nothing.")
+        if sys.stdout.isatty():
+            time.sleep(2)
+        return 0
+    head = f"{title}\n\n" + pr.shape([pr.ChangedFile(p, a, r) for p, a, r in files]) + "\n\n"
+    if not sys.stdout.isatty() or not shutil.which("less"):
+        print(head + diff)
+        return 0
+    delta = shutil.which("delta")
+    if delta:
+        shown = subprocess.run([delta, "--paging=never"], input=diff, capture_output=True, text=True).stdout
+    else:
+        shown = _color_diff(diff)
+    subprocess.run(["less", "-R", "-S", "-+F"], input=head + shown, text=True)
+    return 0
+
+
+def _color_diff(diff: str) -> str:
+    """git's colours, for a diff we built (it includes new files git doesn't diff)."""
+
+    def color(line: str) -> str:
+        if line.startswith(("diff --git", "+++", "---")):
+            return "1"
+        if line.startswith("@@"):
+            return "36"
+        return {"+": "32", "-": "31"}.get(line[:1], "")
+
+    return "".join(
+        f"\033[{c}m{line}\033[0m\n" if (c := color(line)) else f"{line}\n" for line in diff.splitlines()
+    )
+
+
 def _drafts(repo: str, number: str) -> int:
     """Review comments the agent drafted for a PR: shown, editable, posted only on your yes."""
     import datetime
@@ -555,6 +600,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     prp.add_argument("repo")
     prp.add_argument("number")
+    ch = sub.add_parser("changes")  # what a session changed: its branch, its edits, its new files
+    ch.add_argument("folder")
     dr = sub.add_parser("drafts")  # review comments the agent drafted: edit, then post on your yes
     dr.add_argument("repo")
     dr.add_argument("number")
@@ -600,6 +647,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "stop":
         core.stop()
         return 0
+    if args.cmd == "changes":
+        return _changes(args.folder)
     if args.cmd == "drafts":
         return _drafts(args.repo, args.number)
     if args.cmd == "pr":

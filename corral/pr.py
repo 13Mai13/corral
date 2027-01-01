@@ -61,12 +61,17 @@ def totals(files: list[ChangedFile]) -> list[tuple[str, int, int, int]]:
     return out
 
 
+def shape(files: list[ChangedFile]) -> str:
+    """Changed lines by kind of file, one line per kind, most attention first."""
+    return "\n".join(
+        f"{kind:<13}{n:>3} {'files' if n != 1 else 'file':<5}{f'+{plus}':>7}{f'-{minus}':>7}"
+        for kind, n, plus, minus in totals(files)
+    )
+
+
 def summary(repo: str, number: str, title: str, files: list[ChangedFile]) -> str:
     """The PR and its shape: changed lines by kind of file."""
-    lines = [f"{repo}#{number}  {title}", ""]
-    for kind, n, plus, minus in totals(files):
-        lines.append(f"{kind:<13}{n:>3} {'files' if n != 1 else 'file':<5}{f'+{plus}':>7}{f'-{minus}':>7}")
-    return "\n".join(lines)
+    return f"{repo}#{number}  {title}\n\n" + shape(files)
 
 
 def file_groups(files: list[ChangedFile]) -> str:

@@ -456,6 +456,7 @@ HELP = """\
  b          back to previous
  n          new session
  v          preview (stage stays)
+ e          what it changed (diff)
  G          group by folder on/off
  s          pin to the top / unpin
  R          restart (same conversation)
@@ -1051,6 +1052,11 @@ class Sidebar(App):
             self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
             return
         core.open_popup("GitHub", "github-popup")
+
+    def do_changes(self) -> None:
+        s = self.rows.current
+        if s:  # what it changed: its branch, its edits, its new files, in a popup
+            core.open_popup(f"changes: {s.display_name}", "changes", s.cwd)
 
     def do_preview(self) -> None:
         s = self.rows.current

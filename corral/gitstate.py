@@ -146,3 +146,39 @@ def changed_files(cwd: str) -> list[str]:
     names.update((_git(root, "diff", "--name-only", "HEAD") or "").splitlines())
     names.update((_git(root, "ls-files", "--others", "--exclude-standard") or "").splitlines())
     return sorted(n for n in names if n and os.path.isfile(os.path.join(root, n)))
+
+
+def session_changes(cwd: str) -> tuple[str, list[tuple[str, int, int]], str] | None:
+    """What a session changed: (title, [(path, added, removed)], diff). Its branch since it left
+    the default branch, uncommitted edits, and new files. Only reads: git's index is untouched.
+    None if the folder isn't in a git repo."""
+    root = repo_root(cwd)
+    if not root:
+        return None
+    branch = (_git(root, "branch", "--show-current") or "").strip() or "a detached HEAD"
+    base = _branch_base(root)
+    since = base or "HEAD"
+    files = []
+    for line in (_git(root, "diff", "--numstat", since) or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3:
+            files.append(
+                (
+                    parts[2],
+                    int(parts[0]) if parts[0].isdigit() else 0,
+                    int(parts[1]) if parts[1].isdigit() else 0,
+                )
+            )
+    diff = _git(root, "diff", since) or ""
+    for name in (_git(root, "ls-files", "--others", "--exclude-standard") or "").splitlines():
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        files.append((name, len(lines), 0))
+        diff += f"diff --git a/{name} b/{name}\nnew file\n--- /dev/null\n+++ b/{name}\n"
+        diff += "".join(f"+{line}\n" for line in lines)
+    what = f"changes on {branch}" + (" since it left the default branch" if base else ", uncommitted")
+    return f"{os.path.basename(root)}: {what}", files, diff
