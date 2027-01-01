@@ -138,6 +138,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `e` | what the session changed: its branch since it left the default branch, uncommitted edits and new files. First by kind of file, then the diff (through `delta` if you have it). It only reads: nothing is staged or changed |
 | `n` | new session: pick a folder and a name. In a git repo, `w` starts it in a new worktree on its own branch (`<repo>.worktrees/<name>`), and `b` in a worktree on a branch you pick (yours, newest first, or a remote one), so agents working on the same repo never edit the same files |
 | `u` | your sessions: running ones first (`Enter` opens one), then closed ones (`Enter` resumes one) |
+| `Shift+U` | usage: the last 14 days, 8 weeks and 6 months, from your transcripts (estimated $ and tokens, or tokens only, following `[cost] show`); also `corral-ctl usage` |
 | `g` | GitHub: review requests, comments, mentions |
 | `p` | your open pull requests, what needs doing first: ❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft. Enter opens one. You also get a notification when one's CI fails or passes, or it's approved or gets changes requested |
 | `r` | rename |
@@ -181,7 +182,7 @@ zoom = "M-m"
 ```
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
-`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `github`, `my_prs`, `preview`, `changes`, `group`, `pin`,
+`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `usage`, `github`, `my_prs`, `preview`, `changes`, `group`, `pin`,
 `filter`, `sort`, `restart`, `clone`, `mark`, `note`, `review`, `quit`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 
