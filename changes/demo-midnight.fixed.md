@@ -1,0 +1,1 @@
+**The demo shows spend at any time of day:** its sample sessions from "earlier today" were dated a few hours back, so just after midnight UTC they fell on the day before and the demo's spend showed $0.00.
