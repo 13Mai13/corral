@@ -489,6 +489,60 @@ def _pick_style(styles: dict[str, str]) -> str | None:
     return styles[names[int(pick) - 1]] if pick.isdigit() and 0 < int(pick) <= len(names) else None
 
 
+def _worktrees(folder: str) -> int:
+    """corral's worktrees of this folder's repo, with what keeps each; remove one after asking.
+    Its branch stays; one with a session in it, or uncommitted work, is never removed."""
+    from . import worktrees
+
+    found = worktrees.corral_worktrees(folder)
+    if not found:
+        print("\n  No worktrees made by corral in this repo (n, then w, makes one).")
+        if sys.stdout.isatty():
+            time.sleep(2)
+        return 0
+    running = [s.cwd for s in core.snapshot().sessions] if shutil.which("tmux") else []
+    rows = [(w, worktrees.why_keep(w.path, running)) for w in found]
+    labels = [f"{w.branch}" + (f"  · {why}" if why else "  · can go") for w, why in rows]
+    fzf = shutil.which("fzf")
+    picked = None
+    if fzf:
+        res = subprocess.run([fzf, "--prompt", "worktree> ", "--height", "100%", "--no-sort",
+                              "--header", "Enter: remove it (its branch stays) · Esc: close"],
+                             input="\n".join(labels), stdout=subprocess.PIPE, text=True)  # fmt: skip
+        if res.returncode == 0 and res.stdout.strip() in labels:
+            picked = rows[labels.index(res.stdout.strip())]
+    else:
+        for i, label in enumerate(labels, 1):
+            print(f"{i:>3}  {label}")
+        try:
+            pick = input("\nNumber to remove (Enter to close): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            pick = ""
+        if pick.isdigit() and 0 < int(pick) <= len(rows):
+            picked = rows[int(pick) - 1]
+    if not picked:
+        return 0
+    wt, why = picked
+    if why:
+        print(f"\n  {wt.branch}: kept: {why}.")
+        if sys.stdout.isatty():
+            time.sleep(3)
+        return 1
+    try:
+        sure = input(f"\n  Remove the worktree {wt.path}? Its branch {wt.branch} stays. [y/N] ")
+    except (EOFError, KeyboardInterrupt):
+        return 0
+    if sure.strip().lower() != "y":
+        return 0
+    try:
+        worktrees.remove(wt.path)
+    except worktrees.WorktreeError as e:
+        print(f"  {e}")
+        return 1
+    print(f"  removed {wt.path} (branch {wt.branch} kept)")
+    return 0
+
+
 def _changes(folder: str) -> int:
     """What the session in `folder` changed, by kind of file, then the diff. In a terminal, in a
     pager (through delta if you have it)."""
@@ -630,6 +684,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     prp.add_argument("repo")
     prp.add_argument("number")
+    wt = sub.add_parser("worktrees")  # corral's worktrees of a repo: remove finished ones safely
+    wt.add_argument("folder")
     ch = sub.add_parser("changes")  # what a session changed: its branch, its edits, its new files
     ch.add_argument("folder")
     dr = sub.add_parser("drafts")  # review comments the agent drafted: edit, then post on your yes
@@ -680,6 +736,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "stop":
         core.stop()
         return 0
+    if args.cmd == "worktrees":
+        return _worktrees(args.folder)
     if args.cmd == "changes":
         return _changes(args.folder)
     if args.cmd == "drafts":

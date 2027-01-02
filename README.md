@@ -28,7 +28,7 @@ the stage, so the sidebar never moves.
   - 🟡 done: it finished since you last looked
   - ⚪ idle: roosting
 
-  The folder shows its git branch when it isn't `main`/`master`, and `*` for uncommitted changes, with how much changed: `shop:fix-login* 3f +40 −10` (files, new ones included; lines added and removed). `⚠` means another session works in the same checkout, so their agents may edit the same files; `n`, then `w`, gives a session its own worktree. Each row also says for how long: `working 3m`, `asks 40s`, `done 12m`, `idle 2h`. Waiting rows are highlighted, not moved.
+  The folder shows its git branch when it isn't `main`/`master`, and `*` for uncommitted changes, with how much changed: `shop:fix-login* 3f +40 −10` (files, new ones included; lines added and removed). A branch with an open pull request shows it first, with what it needs: `#12 ❌ shop:fix-cart` (❌ CI failing, 🔀 conflicts, ✋ changes requested, ✅ approved, ⏳ CI running, 📝 draft), checked with each GitHub check. `⚠` means another session works in the same checkout, so their agents may edit the same files; `n`, then `w`, gives a session its own worktree. Each row also says for how long: `working 3m`, `asks 40s`, `done 12m`, `idle 2h`. Waiting rows are highlighted, not moved.
 - **Rename.** The name is Claude's own session name (the one `/resume` shows). Renaming from the sidebar runs `/rename` in the session once its prompt box is empty. Renaming with `/rename` inside Claude shows up in the sidebar. The terminal title follows whichever session is on stage.
 - **Review the agent's code where you read it.** Put a comment on a line or block you want changed, starting with `TOAGENT:` (`# TOAGENT: use a dataclass here`, in any comment syntax). The session's row shows `💬 2`; `a` shows what will be sent and, on `y`, hands the comments to that agent, with the code they sit on, once its prompt is free. **They are never committed:** corral's plugin stops the agent from committing a marker line, and a git `pre-commit` hook in each repo with comments stops anyone's commit (a hook you already had still runs; repos that keep hooks elsewhere, like husky, are left alone and `corral doctor` says so; `corral uninstall` takes the hooks out).
 - **Done or blocked in the background? You hear about it.** When an agent that isn't on the stage finishes, you get a desktop notification (`✅ api finished`). When one asks for permission, you hear about it right away, with what it asks (`🔴 api needs you · Claude needs your permission to use Bash`). The one on stage doesn't notify: you're watching it. With [`terminal-notifier`](https://github.com/julienXX/terminal-notifier) installed (`brew install terminal-notifier`), clicking a notification opens that session.
@@ -136,6 +136,7 @@ chords, counts, number-row keys or F-keys. Arrows work too, if you have them on 
 | `Shift+G` | group sessions by folder (on/off); `Space` on a folder header folds or unfolds it |
 | `v` | preview the selected session's screen (live) without putting it on stage |
 | `e` | what the session changed: its branch since it left the default branch, uncommitted edits and new files. First by kind of file, then the diff (through `delta` if you have it). It only reads: nothing is staged or changed |
+| `Shift+W` | the worktrees corral made for this session's repo, with what keeps each (a session in it, uncommitted changes). Pick a finished one to remove it after confirming: its branch, and everything committed on it, stays. Never forced |
 | `n` | new session: pick a folder and a name. In a git repo, `w` starts it in a new worktree on its own branch (`<repo>.worktrees/<name>`), and `b` in a worktree on a branch you pick (yours, newest first, or a remote one), so agents working on the same repo never edit the same files |
 | `u` | your sessions: running ones first (`Enter` opens one), then closed ones (`Enter` resumes one) |
 | `Shift+U` | usage: the last 14 days, 8 weeks and 6 months, from your transcripts (estimated $ and tokens, or tokens only, following `[cost] show`); also `corral-ctl usage` |
@@ -182,7 +183,7 @@ zoom = "M-m"
 ```
 
 Sidebar actions: `down`, `up`, `move_down`, `move_up`, `open`, `open_full`, `next_waiting`,
-`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `usage`, `github`, `my_prs`, `preview`, `changes`, `group`, `pin`,
+`prev_waiting`, `back`, `new`, `rename`, `kill`, `recover`, `usage`, `github`, `my_prs`, `preview`, `changes`, `worktrees`, `group`, `pin`,
 `filter`, `sort`, `restart`, `clone`, `mark`, `note`, `review`, `quit`, `quiet`, `density`, `wider`, `narrower`, `palette`, `search`, `help`, `cancel`.
 Global actions: `toggle`, `next-waiting`, `next`, `previous`, `zoom`, `sessions`, `github`.
 

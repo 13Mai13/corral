@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 AGENTS = [  # (session name, project folder, seconds a task takes)
@@ -94,17 +95,20 @@ class World:
         self.tmux("send-keys", "-t", pane, "-l", text)
         self.tmux("send-keys", "-t", pane, "Enter")
 
-    def seed_closed_sessions(self) -> None:
+    def seed_closed_sessions(self, now: float | None = None) -> None:
         """Closed sessions from earlier today, written before corral starts (so their spend
-        is counted from the first refresh, and they're there to recover with `u`)."""
+        is counted from the first refresh, and they're there to recover with `u`). "Earlier
+        today" never reaches back into yesterday, in UTC, where the daily total starts."""
+        from .cost import utc_day_start
         from .fakeagent import write_closed_session
 
-        today = time.time()
+        now = time.time() if now is None else now
+        midnight = utc_day_start(datetime.fromtimestamp(now, UTC)).timestamp()
         for i, (title, folder, replies) in enumerate(CLOSED):
             cwd = self.projects / folder
             cwd.mkdir(exist_ok=True)
-            write_closed_session(self.claude / "projects", str(cwd), f"demo-closed-{i}", title, replies,
-                                 today - 3600 * (2 + i))  # fmt: skip
+            when = max(now - 3600 * (2 + i), midnight + 60 * i)  # a few hours ago, but today
+            write_closed_session(self.claude / "projects", str(cwd), f"demo-closed-{i}", title, replies, when)
 
     def sidebar_screen(self) -> str:
         for line in self.tmux("list-panes", "-a", "-F", "#{pane_id} #{@cc_role}").splitlines():

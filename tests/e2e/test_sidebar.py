@@ -666,8 +666,8 @@ def test_a_background_agent_that_finishes_sends_a_desktop_notification(
     corral_app, agents, project, notifications, wait_for
 ):
     app = corral_app()
-    watched = agents.start("watched", cwd=project("a"), work=1.5)
-    busy = agents.start("busy", cwd=project("b"), work=1.5)
+    watched = agents.start("watched", cwd=project("a"), work=3)  # long enough for a slow CI runner's
+    busy = agents.start("busy", cwd=project("b"), work=3)  # sidebar to see them working
     wait_for(lambda: "busy" in app.screen(), what="listed")
     app.press("Space")  # the first row, "watched", goes on stage; "busy" stays in the background
     agents.type(busy, "a task")
@@ -701,7 +701,7 @@ def test_clicking_a_notification_opens_that_session(
 
     app = corral_app()
     agents.start("watched", cwd=project("a"))
-    busy = agents.start("busy", cwd=project("b"), work=1.5)
+    busy = agents.start("busy", cwd=project("b"), work=3)  # the sidebar must see it working
     wait_for(lambda: "busy" in app.screen(), what="listed")
     app.press("Space")  # "watched" on stage
     agents.type(busy, "a task")
@@ -775,13 +775,13 @@ def test_an_agent_that_finishes_while_the_sidebar_restarts_is_still_announced_on
 ):
     app = corral_app()
     agents.start("watched", cwd=project("a"))
-    busy = agents.start("busy", cwd=project("b"), work=1.5)
+    busy = agents.start("busy", cwd=project("b"), work=3)  # the sidebar must see it working
     wait_for(lambda: "busy" in app.screen(), what="listed")
     app.press("Space")  # "watched" on stage
     agents.type(busy, "a task")
     wait_for(lambda: "working" in second_line(app, "busy"), what="busy working")
     sidebar = shlex.quote(str(Path(sys.executable).with_name("corral-sidebar")))
-    tmux("respawn-pane", "-k", "-t", app.sidebar, f"sleep 3; exec {sidebar}")  # down while it finishes
+    tmux("respawn-pane", "-k", "-t", app.sidebar, f"sleep 5; exec {sidebar}")  # down while it finishes
     sent = wait_for(notifications, timeout=20, what="the notification after the restart")
     assert sent[0][-2:] == ["✅ busy finished", "ready for you"]
     tmux("respawn-pane", "-k", "-t", app.sidebar, sidebar)  # and again: nothing new to say
@@ -938,3 +938,22 @@ def test_cost_shows_as_an_estimate_or_as_tokens_or_not_at_all(corral_app, config
     wait_for(lambda: "Claude today" in app.screen(), what="the sidebar back")
     ticks(4)
     assert "$" not in app.screen() and "░" not in app.screen()  # no amount, no bar
+
+
+def test_a_sessions_branch_shows_its_pull_request_on_the_row(corral_app, agents, project, fake_gh, wait_for):
+    import subprocess
+
+    shop = project("shop")
+    for args in (["init", "-q", "-b", "main"], ["remote", "add", "origin", "git@github.com:me/shop.git"],
+                 ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start"],
+                 ["switch", "-q", "-c", "fix-cart"]):  # fmt: skip
+        subprocess.run(["git", "-C", str(shop), *args], check=True, capture_output=True)
+    heads = {"fix-cart": [{"number": 12, "title": "Fix cart", "url": "https://github.com/me/shop/pull/12",
+                           "isDraft": False}]}  # fmt: skip
+    prs = {"12": {"statusCheckRollup": [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}],
+                  "reviewDecision": "", "mergeable": "MERGEABLE"}}  # fmt: skip
+    app = corral_app(env={**fake_gh([], prs=prs, heads=heads), "CORRAL_GH_POLL": "1"})
+    agents.start("api", cwd=shop)
+    agents.start("notes", cwd=project("notes"))
+    wait_for(lambda: "#12 ❌" in second_line(app, "api"), timeout=15, what="the PR on the row")
+    assert "#" not in second_line(app, "notes")
