@@ -444,3 +444,19 @@ def test_a_review_session_asks_which_style_when_there_are_several(monkeypatch, t
     monkeypatch.setenv("FAKE_FZF_PICK", "0")  # Esc
     assert ctl._pick_style(styles) is None
     assert ctl._pick_style({"review": "Only one."}) == "Only one."  # nothing to choose
+
+
+def test_usage_shows_days_weeks_and_months_from_the_transcripts(command):
+    from datetime import UTC, datetime
+
+    from corral import paths
+
+    today = datetime.now(UTC).strftime("%Y-%m-%dT10:00:00.000Z")
+    row = {"type": "assistant", "timestamp": today, "sessionId": "s1", "cwd": "/w/shop", "requestId": "r",
+           "message": {"id": "m1", "model": "claude-opus-5-5", "usage": {"output_tokens": 100_000}}}  # fmt: skip
+    (paths.PROJECTS_DIR / "-w-shop").mkdir(parents=True, exist_ok=True)
+    (paths.PROJECTS_DIR / "-w-shop" / "a.jsonl").write_text(json.dumps(row) + "\n")
+    out = command("corral-ctl", "usage").stdout
+    assert "Last 14 days" in out and "Last 8 weeks" in out and "Last 6 months" in out
+    assert out.count("100.0K tokens") == 3  # today, this week, this month
+    assert "estimates at API list prices" in out

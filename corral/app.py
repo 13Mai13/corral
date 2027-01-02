@@ -483,6 +483,7 @@ HELP = """\
  F          filter: needs you, working, idle
  S          sort: needs you, recent, spend
  u          recover closed
+ U          usage: days, weeks, months
  g          GitHub: reviews, comments
  p          my open PRs: CI, reviews
  r          rename
@@ -1080,6 +1081,9 @@ class Sidebar(App):
             self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
             return
         core.open_popup("my PRs", "my-prs-popup")
+
+    def do_usage(self) -> None:
+        core.open_popup("usage", "usage")  # the last days, weeks and months
 
     def do_github(self) -> None:
         if not github.available():

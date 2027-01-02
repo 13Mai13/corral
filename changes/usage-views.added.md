@@ -1,0 +1,1 @@
+**Past usage (`Shift+U`, or `corral-ctl usage`):** the last 14 days, 8 weeks and 6 months from your transcripts, each with its estimate and tokens (or tokens only, following `[cost] show`). Quiet days are listed too.

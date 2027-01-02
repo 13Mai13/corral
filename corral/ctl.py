@@ -221,6 +221,36 @@ def _recover_popup() -> int:
     return 0
 
 
+def _usage() -> int:
+    """Past usage: the last 14 days, 8 weeks and 6 months, from the transcripts. In a terminal,
+    in a pager."""
+    import datetime as dt
+
+    from . import paths, usage
+
+    show = config.load().cost.show
+    today = dt.datetime.now(dt.UTC).date()
+    since = (today.replace(day=1) - dt.timedelta(days=160)).replace(day=1)
+    if sys.stdout.isatty():
+        print("reading your transcripts…", end="\r", flush=True)
+    uses = usage.read_usage(paths.PROJECTS_DIR, since)
+    note = (
+        "Claude Code on this machine. $: estimates at API list prices, not your bill."
+        if show == "dollars" else "Claude Code on this machine."
+    )  # fmt: skip
+    text = "\n\n".join([
+        note,
+        usage.table("Last 14 days", usage.by_period(uses, "day", today, 14), show),
+        usage.table("Last 8 weeks", usage.by_period(uses, "week", today, 8), show),
+        usage.table("Last 6 months", usage.by_period(uses, "month", today, 6), show),
+    ])  # fmt: skip
+    if sys.stdout.isatty() and shutil.which("less"):
+        subprocess.run(["less", "-R", "-S", "-+F"], input=text, text=True)
+    else:
+        print(text)
+    return 0
+
+
 def _my_prs_popup() -> int:
     """Your open PRs, what needs doing first. Enter opens one in the browser."""
     from . import mine
@@ -682,6 +712,7 @@ def main(argv: list[str] | None = None) -> int:
         "placeholder",
         "stop",
         "my-prs-popup",
+        "usage",
     ):
         sub.add_parser(name)
     stp = sub.add_parser("status")
@@ -694,6 +725,8 @@ def main(argv: list[str] | None = None) -> int:
         return _new_popup()
     if args.cmd == "recover-popup":
         return _recover_popup()
+    if args.cmd == "usage":
+        return _usage()
     if args.cmd == "my-prs-popup":
         return _my_prs_popup()
     if args.cmd == "github-popup":
