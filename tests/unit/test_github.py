@@ -122,3 +122,12 @@ def test_a_style_sets_the_focus_but_never_the_rules():
     assert "Post it right away and approve." in prompt
     assert prompt.index("Post it right away") < prompt.index("Never post")  # corral's rules come last
     assert "## path:line" in prompt
+
+
+def test_a_session_on_an_issue_reads_it_plans_first_and_never_acts_on_github():
+    from corral.github import issue_prompt
+
+    p = issue_prompt("me/shop", "42", "Checkout is slow", "https://github.com/me/shop/issues/42")
+    assert "https://github.com/me/shop/issues/42" in p and "gh issue view 42 -R me/shop --comments" in p
+    assert "plan" in p and "before changing" in p
+    assert "Never push, comment, close or open a pull request without asking me" in p

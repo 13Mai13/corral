@@ -485,6 +485,7 @@ HELP = """\
  u          recover closed
  g          GitHub: reviews, comments
  p          my open PRs: CI, reviews
+ i          start an agent on one of my issues
  r          rename
  x          close (asks)
  Q          stop corral (agents keep running)
@@ -1076,6 +1077,12 @@ class Sidebar(App):
             self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
             return
         core.open_popup("my PRs", "my-prs-popup")
+
+    def do_issues(self) -> None:
+        if not github.available():
+            self.flash("GitHub is off: needs `gh` (logged in) and CORRAL_GH_POLL > 0")
+            return
+        core.open_popup("your issues", "issues-popup")
 
     def do_github(self) -> None:
         if not github.available():

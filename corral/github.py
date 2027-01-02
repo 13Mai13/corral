@@ -265,3 +265,12 @@ def session_prompt(item: Item, style: str = "") -> str:
         f"There's new activity on {item.url} ({item.title}). Read it with {read} and tell me "
         "what's being asked. Propose changes, but don't push, comment or approve without asking me."
     )
+
+
+def issue_prompt(repo: str, number: str, title: str, url: str) -> str:
+    """Claude's first message for a session started on an issue (i in the sidebar)."""
+    return (
+        f"Let's work on {url} ({title}). Read it with `gh issue view {number} -R {repo} --comments`, "
+        "then tell me your plan before changing anything. "
+        "Never push, comment, close or open a pull request without asking me."
+    )

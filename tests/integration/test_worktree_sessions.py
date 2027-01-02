@@ -160,6 +160,31 @@ def test_b_in_the_popup_starts_the_session_on_a_branch_you_pick(
     assert git(worktree, "branch", "--show-current") == "fix-cart"
 
 
+def test_i_starts_an_agent_on_one_of_your_issues_in_a_worktree_of_your_clone(
+    repo, tmp_path, command, fake_gh, fake_agent_cmd, wait_for
+):
+    import json
+
+    from corral import core, paths
+
+    git(repo, "remote", "add", "origin", "git@github.com:me/shop.git")
+    command("corral", "--no-attach")
+    paths.HISTORY_FILE.write_text(json.dumps({"project": str(repo)}) + "\n")  # your clone is a recent folder
+    issues = [{"repository": {"nameWithOwner": "me/shop"}, "number": 42, "title": "Checkout is slow",
+               "url": "https://github.com/me/shop/issues/42"}]  # fmt: skip
+    offered = tmp_path / "offered.log"
+    env = {**fake_gh([], issues=issues), "FAKE_FZF_PICK": "1", "FAKE_FZF_LOG": str(offered)}
+    command("corral-ctl", "issues-popup", env=env, input="w\n")
+    assert "me/shop#42  Checkout is slow" in offered.read_text()
+    worktree = str(tmp_path / "shop.worktrees" / "42-checkout-is-slow")
+    wait_for(
+        lambda: [s.cwd for s in core.snapshot().sessions] == [worktree], what="the agent in the worktree"
+    )
+    (session,) = core.snapshot().sessions
+    transcript = "".join(f.read_text() for f in paths.PROJECTS_DIR.glob(f"*/{session.session_id}.jsonl"))
+    assert "gh issue view 42 -R me/shop --comments" in transcript  # it got the issue prompt
+
+
 def test_corrals_worktrees_are_listed_with_what_stops_their_removal(repo, tmp_path):
     worktrees.create(str(repo), "done work")
     busy = worktrees.create(str(repo), "in use")

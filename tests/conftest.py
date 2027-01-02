@@ -481,6 +481,7 @@ case "$1 $2" in
   "pr view") f="$(dirname {data})/pr-$3.json"; [ -f "$f" ] && cat "$f" || {{ echo "no pull requests found" >&2; exit 1; }} ;;
   "pr diff") f="$(dirname {data})/pr-$3.diff"; [ -f "$f" ] && cat "$f" || exit 1 ;;
   "search prs") cat "$(dirname {data})/mine.json" ;;
+  "search issues") f="$(dirname {data})/issues.json"; [ -f "$f" ] && cat "$f" || echo "[]" ;;
   "pr list") h=""; prev=""; for a in "$@"; do [ "$prev" = "--head" ] && h="$a"; prev="$a"; done
              f="$(dirname {data})/head-$h.json"; [ -f "$f" ] && cat "$f" || echo "[]" ;;
   "api -X") d="$(dirname {data})"; cat > "$d/posted.json"; echo "$@" > "$d/posted-args"
@@ -499,6 +500,7 @@ def fake_gh(tmp_path):
         notifications: list[dict],
         prs: dict | None = None,
         mine: list | None = None,
+        issues: list | None = None,
         heads: dict | None = None,
     ) -> dict:
         """`prs`: number → what `gh pr view <number> --json …` answers. `mine`: what
@@ -508,6 +510,7 @@ def fake_gh(tmp_path):
         data = tmp_path / "notifications.json"
         data.write_text(json.dumps(notifications))
         (tmp_path / "mine.json").write_text(json.dumps(mine or []))
+        (tmp_path / "issues.json").write_text(json.dumps(issues or []))
         for branch, found in (heads or {}).items():  # `gh pr list --head <branch>` answers
             (tmp_path / f"head-{branch}.json").write_text(json.dumps(found))
         for number, answer in (prs or {}).items():

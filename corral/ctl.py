@@ -221,6 +221,78 @@ def _recover_popup() -> int:
     return 0
 
 
+def _issues_popup() -> int:
+    """Open issues assigned to you: pick one, and an agent starts on it in your local clone
+    (or in a new worktree of it), told to plan first and never act on GitHub by itself."""
+    import json
+
+    from . import worktrees
+
+    print("checking GitHub…", end="\r", flush=True)
+    res = subprocess.run(["gh", "search", "issues", "--assignee=@me", "--state=open", "--limit", "50",
+                          "--json", "repository,number,title,url"], capture_output=True, text=True)  # fmt: skip
+    print("\r\033[K", end="", flush=True)
+    try:
+        issues = json.loads(res.stdout) if res.returncode == 0 else None
+    except ValueError:
+        issues = None
+    if issues is None:
+        print("\n  Couldn't ask GitHub (is gh installed and logged in?).")
+        time.sleep(3)
+        return 1
+    if not issues:
+        print("\n  🐓 No open issues are assigned to you.")
+        time.sleep(2)
+        return 0
+    rows = [((i.get("repository") or {}).get("nameWithOwner", ""), str(i.get("number", "")), i.get("title", ""),
+             i.get("url", "")) for i in issues]  # fmt: skip
+    labels = [f"{repo}#{n}  {title}" for repo, n, title, _ in rows]
+    fzf = shutil.which("fzf")
+    picked = None
+    if fzf:
+        res = subprocess.run([fzf, "--prompt", "issue> ", "--height", "100%", "--no-sort",
+                              "--header", "Enter: start an agent on it · Esc: close"],
+                             input="\n".join(labels), stdout=subprocess.PIPE, text=True)  # fmt: skip
+        if res.returncode == 0 and res.stdout.strip() in labels:
+            picked = rows[labels.index(res.stdout.strip())]
+    else:
+        for i, label in enumerate(labels, 1):
+            print(f"{i:>3}  {label}")
+        try:
+            pick = input("\nNumber (Enter to close): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            pick = ""
+        if pick.isdigit() and 0 < int(pick) <= len(rows):
+            picked = rows[int(pick) - 1]
+    if not picked:
+        return 0
+    repo, number, title, url = picked
+    clone = github.find_clone(repo, core.recent_dirs())
+    if not clone:
+        print(f"\n  No local clone of {repo} found among your recent folders.")
+        clone = _ask_folder()
+        if not clone:
+            return 1
+    name = f"{number} {title}"
+    try:
+        where = (
+            input(f"Enter: start in {clone} · w: in a new worktree (branch {worktrees.branch_name(name)}): ")
+            .strip()
+            .lower()
+        )
+    except (EOFError, KeyboardInterrupt):
+        return 1
+    if where == "w":
+        try:
+            clone = worktrees.create(clone, name)
+        except worktrees.WorktreeError as e:
+            print(f"\n  No worktree: {e}")
+            time.sleep(3)
+            return 1
+    core.new_session(clone, f"#{number} {title}"[:60], prompt=github.issue_prompt(repo, number, title, url))
+    return 0
+
+
 def _my_prs_popup() -> int:
     """Your open PRs, what needs doing first. Enter opens one in the browser."""
     from . import mine
@@ -682,6 +754,7 @@ def main(argv: list[str] | None = None) -> int:
         "placeholder",
         "stop",
         "my-prs-popup",
+        "issues-popup",
     ):
         sub.add_parser(name)
     stp = sub.add_parser("status")
@@ -694,6 +767,8 @@ def main(argv: list[str] | None = None) -> int:
         return _new_popup()
     if args.cmd == "recover-popup":
         return _recover_popup()
+    if args.cmd == "issues-popup":
+        return _issues_popup()
     if args.cmd == "my-prs-popup":
         return _my_prs_popup()
     if args.cmd == "github-popup":
