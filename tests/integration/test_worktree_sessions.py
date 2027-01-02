@@ -1,6 +1,8 @@
 """Starting a session in its own git worktree, on real repositories."""
 
+import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -181,3 +183,62 @@ def test_i_starts_an_agent_on_one_of_your_issues_in_a_worktree_of_your_clone(
     (session,) = core.snapshot().sessions
     transcript = "".join(f.read_text() for f in paths.PROJECTS_DIR.glob(f"*/{session.session_id}.jsonl"))
     assert "gh issue view 42 -R me/shop --comments" in transcript  # it got the issue prompt
+
+
+def test_corrals_worktrees_are_listed_with_what_stops_their_removal(repo, tmp_path):
+    worktrees.create(str(repo), "done work")
+    busy = worktrees.create(str(repo), "in use")
+    dirty = worktrees.create(str(repo), "half done")
+    Path(dirty, "new.py").write_text("x = 1\n")  # not committed
+    git(repo, "worktree", "add", "-q", str(tmp_path / "mine"), "-b", "mine")  # yours, not corral's
+    listed = worktrees.corral_worktrees(str(repo))
+    assert [w.branch for w in listed] == ["done-work", "half-done", "in-use"]
+    reasons = {w.branch: worktrees.why_keep(w.path, running=[busy]) for w in listed}
+    assert reasons == {
+        "done-work": None,
+        "half-done": "uncommitted changes (1 file)",
+        "in-use": "a session runs in it",
+    }
+
+
+def test_removing_a_worktree_keeps_its_branch_and_never_forces(repo):
+    path = worktrees.create(str(repo), "done work")
+    git(path, "commit", "-q", "--allow-empty", "-m", "the work")
+    worktrees.remove(path)
+    assert not os.path.exists(path)
+    assert git(repo, "log", "-1", "--format=%s", "done-work") == "the work"  # committed work kept
+    dirty = worktrees.create(str(repo), "half done")
+    Path(dirty, "new.py").write_text("x = 1\n")
+    with pytest.raises(worktrees.WorktreeError, match="uncommitted"):
+        worktrees.remove(dirty)
+    assert os.path.exists(f"{dirty}/new.py")
+
+
+def test_the_worktrees_popup_removes_a_clean_one_after_asking(repo, command, tmp_path):
+    done = worktrees.create(str(repo), "done work")
+    half = worktrees.create(str(repo), "half done")
+    Path(half, "new.py").write_text("x = 1\n")
+    offered = tmp_path / "offered.log"
+    env = {**os.environ, "FAKE_FZF_PICK": "1", "FAKE_FZF_LOG": str(offered)}
+    out = command("corral-ctl", "worktrees", str(repo), env=env, input="y\n").stdout
+    assert (
+        "done-work" in offered.read_text()
+        and "half-done  · uncommitted changes (1 file)" in offered.read_text()
+    )
+    assert not os.path.exists(done) and git(repo, "branch", "--list", "done-work")  # gone; branch kept
+    assert "removed" in out
+
+
+def test_the_worktrees_popup_refuses_one_with_uncommitted_work(repo, command):
+    half = worktrees.create(str(repo), "half done")
+    Path(half, "new.py").write_text("x = 1\n")
+    out = command(
+        "corral-ctl", "worktrees", str(repo), env={**os.environ, "FAKE_FZF_PICK": "1"}, input="y\n"
+    ).stdout
+    assert "kept: uncommitted changes" in out and os.path.exists(f"{half}/new.py")
+
+
+def test_no_means_nothing_is_removed(repo, command):
+    done = worktrees.create(str(repo), "done work")
+    command("corral-ctl", "worktrees", str(repo), env={**os.environ, "FAKE_FZF_PICK": "1"}, input="n\n")
+    assert os.path.exists(done)
