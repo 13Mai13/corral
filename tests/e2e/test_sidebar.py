@@ -929,6 +929,17 @@ def test_two_agents_in_the_same_checkout_are_flagged_on_their_rows(corral_app, a
     assert "⚠" not in row_of(app, "notes") and "⚠" not in second_line(app, "notes")
 
 
+def test_cost_shows_as_an_estimate_or_as_tokens_or_not_at_all(corral_app, config_file, tmux, wait_for):
+    app = corral_app()
+    wait_for(lambda: "~$0.00 / $300" in app.screen(), what="an estimate, marked ~")
+    config_file.write_text('[cost]\nshow = "none"\n')
+    sidebar = shlex.quote(str(Path(sys.executable).with_name("corral-sidebar")))
+    tmux("respawn-pane", "-k", "-t", app.sidebar, sidebar)
+    wait_for(lambda: "Claude today" in app.screen(), what="the sidebar back")
+    ticks(4)
+    assert "$" not in app.screen() and "░" not in app.screen()  # no amount, no bar
+
+
 def test_a_sessions_branch_shows_its_pull_request_on_the_row(corral_app, agents, project, fake_gh, wait_for):
     import subprocess
 

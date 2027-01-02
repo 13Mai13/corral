@@ -73,6 +73,24 @@ def message_cost(model: str, usage: dict) -> float:
     return cost + searches * WEB_SEARCH_PER_REQUEST
 
 
+SHOWS = ("dollars", "tokens", "none")
+
+
+def header_amount(show: str, total: float, cap: float, tokens: int, ready: bool) -> str:
+    """The header's amount: an estimate in dollars (`~`: API list prices on your transcripts, not
+    your bill), the tokens, or nothing."""
+    if show == "none":
+        return ""
+    if not ready:
+        return "counting…"
+    if show == "tokens":
+        for size, unit in ((1_000_000, "M"), (1_000, "K")):
+            if tokens >= size:
+                return f"{tokens / size:.1f}{unit} tokens"
+        return f"{tokens} tokens"
+    return f"~${total:,.2f} / ${cap:,.0f}"
+
+
 def utc_day_start(now: datetime | None = None) -> datetime:
     now = now or datetime.now(UTC)
     return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -94,8 +112,9 @@ class CostTracker:
     def _reset(self, day: datetime) -> None:
         self.day = day
         self._files: dict[Path, _FileState] = {}
-        self._by_key: dict[str, tuple[str, float]] = {}  # key -> (session id, cost)
+        self._by_key: dict[str, tuple[str, float, int]] = {}  # key -> (session id, cost, tokens)
         self.total = 0.0
+        self.tokens = 0  # every token in, out and through the cache, counted like the cost
         self.per_session: dict[str, float] = {}
         self.ready = False
 
@@ -155,12 +174,15 @@ class CostTracker:
             return
         key = f"{msg.get('id') or row.get('uuid')}:{row.get('requestId') or ''}"
         cost = message_cost(msg.get("model") or "", usage)
+        tokens = sum(int(usage.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
+                                                      "cache_creation_input_tokens"))  # fmt: skip
         sid = row.get("sessionId") or ""
-        with self._lock:
-            old = self._by_key.get(key)
-            if old and old[1] >= cost:
+        with self._lock:  # a message counts once, at the most it was ever written with
+            _, old_cost, old_tokens = self._by_key.get(key, (sid, 0.0, 0))
+            if cost <= old_cost and tokens <= old_tokens:
                 return
-            delta = cost - (old[1] if old else 0.0)
-            self._by_key[key] = (sid, cost)
-            self.total += delta
-            self.per_session[sid] = self.per_session.get(sid, 0.0) + delta
+            new_cost, new_tokens = max(cost, old_cost), max(tokens, old_tokens)
+            self._by_key[key] = (sid, new_cost, new_tokens)
+            self.total += new_cost - old_cost
+            self.tokens += new_tokens - old_tokens
+            self.per_session[sid] = self.per_session.get(sid, 0.0) + new_cost - old_cost

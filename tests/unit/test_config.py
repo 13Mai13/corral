@@ -70,3 +70,10 @@ def test_the_review_marker_is_yours_to_choose(tmp_path):
     assert c.review.marker == "TOAGENT:" and c.problems == [
         'review.marker should be some text, like "TOAGENT:"'
     ]
+
+
+def test_how_cost_is_shown_is_yours_to_choose(tmp_path):
+    assert config.load(tmp_path / "none.toml").cost.show == "dollars"
+    assert load(tmp_path, '[cost]\nshow = "tokens"\n').cost.show == "tokens"
+    c = load(tmp_path, '[cost]\nshow = "euros"\n')
+    assert c.cost.show == "dollars" and c.problems == ['cost.show should be "dollars", "tokens" or "none"']
