@@ -110,6 +110,15 @@ def by_period(uses: list[Use], period: str, today: date, count: int) -> list[tup
     return out
 
 
+def by_key(uses: list[Use], key) -> list[tuple[str, float, int]]:
+    """(name, estimated cost, tokens) per project, model… (`key` picks it), biggest cost first."""
+    totals: dict[str, tuple[float, int]] = {}
+    for u in uses:
+        cost, tokens = totals.get(key(u), (0.0, 0))
+        totals[key(u)] = (cost + u.cost, tokens + u.tokens)
+    return sorted(((k, round(c, 6), t) for k, (c, t) in totals.items()), key=lambda r: (-r[1], -r[2]))
+
+
 def _tokens(n: int) -> str:
     for size, unit in ((1_000_000, "M"), (1_000, "K")):
         if n >= size:
@@ -117,7 +126,7 @@ def _tokens(n: int) -> str:
     return f"{n} tokens"
 
 
-def table(title: str, rows: list[tuple[str, float, int]], show: str) -> str:
+def table(title: str, rows: list[tuple[str, float, int]], show: str, width: int = 14) -> str:
     """A period per line: the estimate (unless you chose tokens or none) and the tokens."""
     lines = [title]
     for label, cost, tokens in rows:

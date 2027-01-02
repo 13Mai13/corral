@@ -164,6 +164,11 @@ def keys_file():
 
 
 def pytest_collection_modifyitems(config, items):
+    if os.environ.get("PYTEST_XDIST_WORKER"):  # beside other tests, a timing test measures them
+        alone = pytest.mark.skip(reason="timing: run alone (uv run pytest -m timing), not beside other tests")
+        for item in items:
+            if "timing" in item.keywords:
+                item.add_marker(alone)
     if shutil.which("tmux"):
         return
     skip = pytest.mark.skip(reason="needs tmux")

@@ -458,5 +458,27 @@ def test_usage_shows_days_weeks_and_months_from_the_transcripts(command):
     (paths.PROJECTS_DIR / "-w-shop" / "a.jsonl").write_text(json.dumps(row) + "\n")
     out = command("corral-ctl", "usage").stdout
     assert "Last 14 days" in out and "Last 8 weeks" in out and "Last 6 months" in out
-    assert out.count("100.0K tokens") == 3  # today, this week, this month
+    assert out.split("By project")[0].count("100.0K tokens") == 3  # today, this week, this month
     assert "estimates at API list prices" in out
+
+
+def test_usage_shows_the_last_30_days_by_project_and_by_model(command):
+    from datetime import UTC, datetime
+
+    from corral import paths
+
+    today = datetime.now(UTC).strftime("%Y-%m-%dT10:00:00.000Z")
+
+    def row(mid, cwd, model, out):
+        return json.dumps({"type": "assistant", "timestamp": today, "sessionId": "s1", "cwd": cwd, "requestId": "r",
+                           "message": {"id": mid, "model": model, "usage": {"output_tokens": out}}})  # fmt: skip
+
+    (paths.PROJECTS_DIR / "-w").mkdir(parents=True, exist_ok=True)
+    (paths.PROJECTS_DIR / "-w" / "a.jsonl").write_text("\n".join([
+        row("m1", "/w/shop", "claude-opus-5-5", 100_000), row("m2", "/w/notes", "claude-haiku-5-5", 5_000),
+    ]) + "\n")  # fmt: skip
+    out = command("corral-ctl", "usage").stdout
+    projects = out.split("By project, last 30 days")[1].split("\n\n")[0]
+    models = out.split("By model, last 30 days")[1].split("\n\n")[0]
+    assert projects.index("shop") < projects.index("notes")  # most expensive first
+    assert models.index("claude-opus-5-5") < models.index("claude-haiku-5-5")

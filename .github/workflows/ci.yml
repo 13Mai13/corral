@@ -58,8 +58,8 @@ jobs:
         run: uv run pytest -q -n auto tests/integration
       - name: End-to-end tests (the real sidebar, driven by keystrokes)
         run: uv run pytest -q -n auto tests/e2e
-      - name: Performance tests (alone, so they measure corral and not the other tests)
-        run: uv run pytest -q tests/integration/test_performance.py
+      - name: Timing tests (alone, so they measure corral and not the other tests)
+        run: uv run pytest -q -m timing
       - name: Plugin hook script is valid
         run: bash -n plugin/hooks/event.sh && bash -n plugin/hooks/guard.sh && jq empty plugin/hooks/hooks.json .claude-plugin/marketplace.json plugin/.claude-plugin/plugin.json
       - name: Launcher script is valid

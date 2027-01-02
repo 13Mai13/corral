@@ -271,6 +271,7 @@ def test_a_row_shows_the_git_branch_and_uncommitted_changes(corral_app, agents, 
     wait_for(lambda: "shop:fix-login*" in second_line(app, "login fix"), what="branch and changes on the row")
 
 
+@pytest.mark.timing
 def test_a_slow_git_never_makes_the_sidebar_wait(corral_app, agents, project, wait_for, tmp_path):
     import os
     import shutil
